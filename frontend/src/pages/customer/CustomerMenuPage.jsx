@@ -75,7 +75,7 @@ export default function CustomerMenuPage() {
     if (!session?.session_id) {
       return;
     }
-    const key = `shaxian.declared_prompt.${session.session_id}`;
+    const key = `rb99.declared_prompt.${session.session_id}`;
     try {
       if (!sessionStorage.getItem(key)) {
         sessionStorage.setItem(key, '1');
@@ -144,7 +144,6 @@ export default function CustomerMenuPage() {
         name: item[nameKey],
         price: item.price,
         image_filename: item.image_filename,
-        model_filename: item.model_filename,
       },
       qty,
     );

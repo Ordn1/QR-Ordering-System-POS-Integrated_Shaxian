@@ -1,4 +1,4 @@
-import { Split, UserPlus, Users, UtensilsCrossed } from 'lucide-react';
+import { Split, UserPlus, Users } from 'lucide-react';
 import { Suspense, lazy, useCallback, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate, useOutletContext, useParams } from 'react-router-dom';
@@ -15,6 +15,7 @@ import { menuImageUrl } from '../../lib/menuImage';
 import { cartPayload, lineKey, useCartStore } from '../../store/cartStore';
 import { toast } from '../../store/toastStore';
 import { useSessionStore } from '../../store/sessionStore';
+import DishPlaceholder from '../../components/shared/DishPlaceholder';
 
 const CartTray = lazy(() => import('../../components/customer/CartTray'));
 
@@ -185,7 +186,7 @@ export default function CartPage() {
                         {src ? (
                           <img src={src} alt="" loading="lazy" />
                         ) : (
-                          <UtensilsCrossed className="menu-item-photo-empty" size={20} strokeWidth={1.5} />
+                          <DishPlaceholder />
                         )}
                       </div>
                       <div className="cart-line-info">

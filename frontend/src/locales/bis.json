@@ -12,9 +12,7 @@
     "categoriesEmpty": "Wala pay kategorya. Pagdugang sa una nimong kategorya.",
     "transactionsTitle": "Mga transaksyon",
     "transactionsEmpty": "Wala pay transaksyon. Makita kini kung naay mo-order.",
-    "colCode": "Code",
-    "fieldCode": "Menu code",
-    "fieldNameZh": "Ngalan (Insik)",
+    "fieldNameKo": "Ngalan (Korean)",
     "colName": "Ngalan",
     "colCategory": "Kategorya",
     "colPrice": "Presyo",
@@ -119,7 +117,6 @@
     "scanInstruction": "I-scan gamit ang camera sa imong telepono aron makita ang menu ug maka-order.",
     "tableResetSuccess": "Na-reset na ang session sa Lamesa {{number}}",
     "tableQrRegenerated": "Nailisan na ang QR code sa Lamesa {{number}}",
-    "fieldModel": "Recipe sa 3D model",
     "hot": "Gi-serve nga init (naay aso)",
     "staffTitle": "Mga Staff",
     "addStaff": "Pagdugang ug staff",
@@ -177,21 +174,26 @@
       "declaration": "Gitakda sa deklarasyon"
     },
     "factUndeclaredBigger": "Mga mokaon nga walay deklarasyon nga mipili og mas dakong menu",
-    "fieldPosCode": "Code sa register (Columbia POS)"
+    "fieldPosCode": "Code sa register (register sa tindahan)"
   },
   "auth": {
-    "brand": "Shaxian Snacks",
+    "brand": "Ramyeonbar 99",
     "adminTitle": "Admin sign in",
     "staffTitle": "Staff sign in",
     "username": "Username",
     "password": "Password",
     "signIn": "Mag-sign in",
-    "hint": "Para sa staff ra. Ang mga mokaon mo-order pinaagi sa QR code sa lamesa.",
+    "subtitle": "Pag-sign in gamit ang account nga gihatag sa imong administrator.",
     "accountTitle": "Account",
     "signedIn": "Naka-sign in",
     "name": "Ngalan",
     "staffId": "Staff ID",
-    "role": "Katungdanan"
+    "role": "Katungdanan",
+    "tagline": "Korean street food ug cafe",
+    "hours": "Abri 24 oras · Matina, Davao City",
+    "forgot": "Nakalimtan ang password? Kontaka ang imong administrator.",
+    "showPassword": "Ipakita ang password",
+    "hidePassword": "Tagoa ang password"
   },
   "cart": {
     "title": "Imong basket",
@@ -326,7 +328,7 @@
     "latency": "Latency",
     "logEmpty": "Wala pay transmisyon.",
     "logTitle": "Talaan sa transmisyon",
-    "notFiscal": "Dili opisyal nga resibo — ang Columbia POS ang mag-print sa resibo sa BIR",
+    "notFiscal": "Dili opisyal nga resibo — ang register sa tindahan ang mag-print sa resibo sa BIR",
     "payloadSize": "Payload",
     "payloadTitle": "Payload · {{queue}}",
     "queue": "Pila",
@@ -356,7 +358,7 @@
     "punched": "Napadala sa kusina ang {{queue}}",
     "punchOrder": "Ipadala sa kusina · {{amount}}",
     "logTab": "Mga slip sa register ug sync log ({{count}})",
-    "searchPlaceholder": "Pangitaa ang pagkaon o code (Wonton, A1)…",
+    "searchPlaceholder": "Pangitaa og pagkaon o code sa register…",
     "idCheckNext": "Susihon ang Senior / PWD ID sa sunod nga lakang."
   },
   "priority": {
@@ -494,7 +496,7 @@
     "slipAcknowledged": "Natala ang bayad ug gidawat sa register ang slip.",
     "slipFailed": "Natala ang bayad, apan wala gidawat sa register ang slip.",
     "slipRetry": "Ipadala pag-usab",
-    "keyIntoColumbia": "I-type kining mga code sa Columbia POS",
+    "keyIntoRegister": "I-type kini sa register sa tindahan",
     "printSlip": "I-print ang slip"
   },
   "status": {
@@ -512,7 +514,7 @@
   },
   "search": {
     "title": "Pangitaa sa menu",
-    "placeholder": "Pangitaa og pagkaon o code (A1)…",
+    "placeholder": "Pangitaa og pagkaon (Kimbap, Tteokbokki)…",
     "close": "Siradhi ang pagpangita",
     "noResults": "Walay nakitang katugma."
   },
@@ -551,8 +553,6 @@
     "close": "Isira",
     "guideTitle": "Ipakita unsaon pag-order",
     "guideBody": "Gitudlo ang sunod nga pindutonon.",
-    "codeTitle": "Pag-order gamit ang code",
-    "codeBody": "I-type ang code gikan sa menu sa bungbong, sama sa A1.",
     "displayTitle": "Himoang mas sayon basahon",
     "displayBody": "Mas dakong teksto, mas dakong button o mas taas nga contrast.",
     "priorityTitle": "Senior, PWD o mabdos?",
@@ -561,15 +561,6 @@
     "crewBody": "Adunay staff gikan sa counter nga moduol sa inyong lamesa.",
     "personTitle": "Pagdugang og tawo nga walay telepono",
     "personBody": "Usa ka senior o PWD sa inyong lamesa nga walay telepono. Adunay discount ang ilang mga order."
-  },
-  "keypad": {
-    "title": "Pag-order gamit ang code",
-    "close": "Isira",
-    "erase": "Papasa ang katapusang letra",
-    "hint": "I-type ang code nga naa sa menu sa bungbong o sa hulagway sa pagkaon, sama sa A1.",
-    "noMatch": "Walay putahe nga may code nga {{code}}. Tan-awa ang code sa menu sa bungbong.",
-    "letters": "Mga letra",
-    "numbers": "Mga numero"
   },
   "speech": {
     "readAloud": "Basaha og kusog",
@@ -631,5 +622,9 @@
       "none": ""
     },
     "discountPending": "Gi-apply una ang discount ni {{name}}. Ipakita ang ilang senior citizen o PWD ID sa counter aron mapadayon kini."
+  },
+  "brand": {
+    "word": "RAMYEONBAR",
+    "number": "99"
   }
 }

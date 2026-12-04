@@ -20,7 +20,7 @@ export default function TicketPrinter({ live, taps }) {
           <g className="illo-sway illo-base">
             <path className="illo-paper" d={PAPER} />
             <rect className="illo-ink" x="80" y="61" width="22" height="4" rx="2" />
-            <rect className="illo-red" x="113" y="59.5" width="7" height="7" />
+            <rect className="illo-brand" x="113" y="59.5" width="7" height="7" />
             <rect className="illo-faint" x="80" y="70" width="40" height="3" rx="1.5" />
             <rect className="illo-faint" x="80" y="76" width="30" height="3" rx="1.5" />
             <rect className="illo-faint" x="80" y="83" width="12" height="3" rx="1.5" />
@@ -31,7 +31,7 @@ export default function TicketPrinter({ live, taps }) {
         <rect className="illo-iron" x="50" y="96" width="100" height="44" rx="10" />
         <rect className="illo-iron-light" x="54" y="97" width="92" height="4" rx="2" />
         <rect className="illo-gloss" x="58" y="106" width="30" height="3" rx="1.5" />
-        <rect className="illo-red" x="60" y="119" width="9" height="9" />
+        <rect className="illo-brand" x="60" y="119" width="9" height="9" />
         <rect className="illo-iron-light" x="118" y="124" width="20" height="6" rx="3" />
         <circle className="illo-gold illo-blink" cx="128" cy="113" r="3" />
       </g>

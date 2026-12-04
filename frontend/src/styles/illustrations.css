@@ -28,7 +28,7 @@
   flex-direction: column;
   margin: 0;
   padding-left: var(--space-2);
-  border-left: var(--seal-bar) solid var(--red);
+  border-left: var(--mark-bar) solid var(--brand);
   font-size: var(--font-sm);
   font-weight: var(--weight-heading);
 }
@@ -50,8 +50,9 @@
 }
 
 .illo-paper { fill: var(--bg); }
-.illo-red { fill: var(--red); }
-.illo-red-deep { fill: var(--red-deep); }
+.illo-brand { fill: var(--brand); }
+.illo-brand-deep { fill: var(--brand-strong); }
+.illo-accent { fill: var(--accent); }
 .illo-ink { fill: var(--ink); }
 .illo-faint { fill: var(--illo-faint); }
 .illo-green { fill: var(--green); }
@@ -67,10 +68,9 @@
 .illo-leaf { fill: var(--dish-leaf); }
 .illo-carrot { fill: var(--dish-carrot); }
 .illo-meat { fill: var(--dish-meat); }
-.illo-broth { fill: var(--dish-broth); }
-.illo-ceramic { fill: var(--dish-ceramic); }
-.illo-speckle { fill: var(--dish-speckle); }
-.illo-wrapper { fill: var(--dish-wrapper); }
+.illo-chili { fill: var(--dish-chili); }
+.illo-egg { fill: var(--dish-egg-white); }
+.illo-yolk { fill: var(--dish-yolk); }
 .illo-scallion { fill: var(--dish-scallion); }
 
 .illo-shadow { fill: var(--ink); opacity: var(--illo-shadow-opacity); }
@@ -85,7 +85,9 @@
 .illo-line-iron,
 .illo-line-iron-light,
 .illo-line-wood,
-.illo-line-red,
+.illo-line-steel,
+.illo-line-ink,
+.illo-line-brand,
 .illo-line-noodle,
 .illo-line-soy,
 .illo-line-scallion {
@@ -101,7 +103,9 @@
 .illo-line-iron { stroke: var(--illo-iron); }
 .illo-line-iron-light { stroke: var(--illo-iron-light); }
 .illo-line-wood { stroke: var(--illo-wood); }
-.illo-line-red { stroke: var(--red); }
+.illo-line-steel { stroke: var(--dish-steel); }
+.illo-line-ink { stroke: var(--ink); }
+.illo-line-brand { stroke: var(--brand); }
 .illo-line-noodle { stroke: var(--dish-noodle); }
 .illo-line-soy { stroke: var(--dish-soy-noodle); }
 .illo-line-scallion { stroke: var(--dish-scallion); }
@@ -211,8 +215,8 @@
   animation: illo-stamp var(--illo-enter) linear both;
 }
 
-.illo-seal {
-  animation: illo-seal var(--illo-enter) var(--ease-out) both;
+.illo-imprint {
+  animation: illo-imprint var(--illo-enter) var(--ease-out) both;
 }
 
 .illo-ink-ring {
@@ -396,7 +400,7 @@
   100% { opacity: 0; transform: translate(calc(26 * var(--u)), calc(-60 * var(--u))) rotate(16deg); }
 }
 
-@keyframes illo-seal {
+@keyframes illo-imprint {
   0%, 31% { opacity: 0; transform: scale(var(--stamp-scale)); }
   32% { opacity: 1; transform: scale(1.12); }
   44%, 100% { opacity: 1; transform: scale(1); }

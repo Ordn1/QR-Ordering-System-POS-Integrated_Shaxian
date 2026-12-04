@@ -252,7 +252,7 @@ export default function TransactionsPage() {
           </dl>
 
           <h3 className="section-heading" style={{ marginTop: 'var(--space-4)' }}>
-            <span className="seal" aria-hidden="true" />
+            <span className="mark" aria-hidden="true" />
             Order Line Items ({viewing.item_count})
           </h3>
           <ul className="receipt-item-list">

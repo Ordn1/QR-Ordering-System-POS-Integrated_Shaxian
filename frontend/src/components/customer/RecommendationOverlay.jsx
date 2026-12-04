@@ -1,8 +1,9 @@
-import { X, Plus, TrendingUp, Star, Zap, UtensilsCrossed } from 'lucide-react';
+import { X, Plus, TrendingUp, Star, Zap } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 
 import { peso } from '../../lib/format';
 import { menuImageUrl } from '../../lib/menuImage';
+import DishPlaceholder from '../shared/DishPlaceholder';
 
 /* ── Confidence tier badges ─────────────────────────────────────────────── */
 function ConfidenceBadge({ confidence }) {
@@ -28,12 +29,11 @@ function ConfidenceBadge({ confidence }) {
   );
 }
 
-/* ── Thumbnail: the dish photo, falling back to the menu's utensil mark ──── */
 function FoodThumb({ src }) {
   if (!src) {
     return (
-      <span className="rec-item-icon" aria-hidden="true">
-        <UtensilsCrossed size={20} strokeWidth={1.5} />
+      <span className="rec-item-icon">
+        <DishPlaceholder />
       </span>
     );
   }

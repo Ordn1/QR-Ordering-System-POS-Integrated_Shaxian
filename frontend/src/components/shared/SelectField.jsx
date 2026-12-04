@@ -16,7 +16,7 @@ export default function SelectField({
     <div className="field">
       <label className="field-label" htmlFor={id}>
         {label}
-        {required ? <span className="seal" aria-hidden="true" /> : null}
+        {required ? <span className="mark-dot" aria-hidden="true" /> : null}
         {required ? <span className="visually-hidden">{t('common.required')}</span> : null}
       </label>
       <div className="select-wrap">

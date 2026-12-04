@@ -12,9 +12,7 @@
     "categoriesEmpty": "No categories yet. Add your first category to get started.",
     "transactionsTitle": "Transactions",
     "transactionsEmpty": "No transactions yet. They appear here once diners place orders.",
-    "colCode": "Code",
-    "fieldCode": "Menu code",
-    "fieldNameZh": "Name (Chinese)",
+    "fieldNameKo": "Name (Korean)",
     "colName": "Name",
     "colCategory": "Category",
     "colPrice": "Price",
@@ -119,7 +117,6 @@
     "scanInstruction": "Scan with your phone camera to browse the menu and order from your seat.",
     "tableResetSuccess": "Table {{number}} session reset to vacant",
     "tableQrRegenerated": "Table {{number}} QR token rotated",
-    "fieldModel": "3D model recipe",
     "hot": "Served hot (shows steam)",
     "addTable": "Add table",
     "editTable": "Edit table",
@@ -177,21 +174,26 @@
       "declaration": "Preset by a declaration"
     },
     "factUndeclaredBigger": "Diners without a declaration who chose a bigger menu",
-    "fieldPosCode": "Register code (Columbia POS)"
+    "fieldPosCode": "Register code (shop register)"
   },
   "auth": {
-    "brand": "Shaxian Snacks",
+    "brand": "Ramyeonbar 99",
     "adminTitle": "Admin sign in",
     "staffTitle": "Staff sign in",
     "username": "Username",
     "password": "Password",
     "signIn": "Sign in",
-    "hint": "Staff access only. Diners order by scanning the QR code on their table.",
+    "subtitle": "Sign in with the account issued by your administrator.",
     "accountTitle": "Account",
     "signedIn": "Signed in",
     "name": "Name",
     "staffId": "Staff ID",
-    "role": "Role"
+    "role": "Role",
+    "tagline": "Korean street food and cafe",
+    "hours": "Open 24 hours · Matina, Davao City",
+    "forgot": "Forgot your password? Contact your administrator.",
+    "showPassword": "Show password",
+    "hidePassword": "Hide password"
   },
   "cart": {
     "title": "Your cart",
@@ -326,7 +328,7 @@
     "latency": "Latency",
     "logEmpty": "No transmissions yet.",
     "logTitle": "Transmission log",
-    "notFiscal": "Not an official receipt — Columbia POS prints the BIR receipt",
+    "notFiscal": "Not an official receipt — the shop register prints the BIR receipt",
     "payloadSize": "Payload",
     "payloadTitle": "Payload · {{queue}}",
     "queue": "Queue",
@@ -356,7 +358,7 @@
     "punched": "{{queue}} sent to the kitchen",
     "punchOrder": "Send to kitchen · {{amount}}",
     "logTab": "Register slips & sync log ({{count}})",
-    "searchPlaceholder": "Search dish or code (Wonton, A1)…",
+    "searchPlaceholder": "Search a dish or register code…",
     "idCheckNext": "You will check the Senior / PWD ID in the next step."
   },
   "priority": {
@@ -494,7 +496,7 @@
     "slipAcknowledged": "Payment recorded and the register slip acknowledged.",
     "slipFailed": "Payment recorded, but the register did not acknowledge the slip.",
     "slipRetry": "Send again",
-    "keyIntoColumbia": "Key these codes into Columbia POS",
+    "keyIntoRegister": "Key these into the shop register",
     "printSlip": "Print slip"
   },
   "status": {
@@ -512,7 +514,7 @@
   },
   "search": {
     "title": "Search menu",
-    "placeholder": "Search a dish or code (A1)…",
+    "placeholder": "Search a dish (Kimbap, Tteokbokki)…",
     "close": "Close search",
     "noResults": "No items match your search."
   },
@@ -551,8 +553,6 @@
     "close": "Close",
     "guideTitle": "Show me how to order",
     "guideBody": "Points to the next button to press.",
-    "codeTitle": "Order by menu code",
-    "codeBody": "Type the code from the wall menu, like A1.",
     "displayTitle": "Make the menu easier to read",
     "displayBody": "Bigger text, bigger buttons or higher contrast.",
     "priorityTitle": "Senior, PWD or pregnant?",
@@ -561,15 +561,6 @@
     "crewBody": "Someone from the counter comes to your table.",
     "personTitle": "Add someone without a phone",
     "personBody": "A senior or PWD at your table who has no phone. Their items get their discount."
-  },
-  "keypad": {
-    "title": "Order by code",
-    "close": "Close",
-    "erase": "Erase the last character",
-    "hint": "Type the code shown on the wall menu or on the dish photo, like A1.",
-    "noMatch": "No dish with code {{code}}. Check the code on the wall menu.",
-    "letters": "Letters",
-    "numbers": "Numbers"
   },
   "speech": {
     "readAloud": "Read aloud",
@@ -631,5 +622,9 @@
       "none": ""
     },
     "discountPending": "{{name}}'s discount is applied for now. Show their senior citizen or PWD ID at the counter to keep it."
+  },
+  "brand": {
+    "word": "RAMYEONBAR",
+    "number": "99"
   }
 }

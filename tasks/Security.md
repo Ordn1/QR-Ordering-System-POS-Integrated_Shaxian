@@ -211,7 +211,7 @@ An error raised by an action **inside** a modal appears **inside that modal**, a
 | Width | 280px, and never wider than the modal minus `--space-8` |
 | z-index | Above modal content, below the modal's own overlays |
 
-**Margins are mandatory.** The toast never touches the modal edge, never overlaps the header's seal square or title, and never spills outside the modal's bounds. On a 480px modal it narrows rather than clipping.
+**Margins are mandatory.** The toast never touches the modal edge, never overlaps the header's chopstick mark or title, and never spills outside the modal's bounds. On a 480px modal it narrows rather than clipping.
 
 ### 4.5 Placement by surface
 

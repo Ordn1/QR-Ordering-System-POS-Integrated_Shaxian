@@ -8,7 +8,7 @@ import { useSessionStore } from '../../store/sessionStore';
 
 const HOLD_MS = 1200;
 
-const LEGACY_DEVICE_KEY = 'shaxian.device';
+const LEGACY_DEVICE_KEY = 'rb99.device';
 
 function rememberRedirectDevice(qrToken, deviceToken) {
   try {
@@ -75,7 +75,7 @@ export default function TableEntryPage() {
       <main className="entry-page">
         <section className="entry-hero-card" aria-labelledby="entry-choice-title">
           <div className="entry-logo-wrap">
-            <img className="entry-logo" src="/logos/ShaxianIcon.png" alt="" />
+            <img className="entry-logo" src="/logos/ramyeonbar99-emblem.png" alt="" />
           </div>
           <div className="entry-table-pill numeric">
             <Utensils size={18} strokeWidth={2} />
@@ -120,7 +120,7 @@ export default function TableEntryPage() {
     <main className="entry-page">
       <div className="entry-hero-card">
         <div className="entry-logo-wrap">
-          <img className="entry-logo" src="/logos/ShaxianIcon.png" alt="" />
+          <img className="entry-logo" src="/logos/ramyeonbar99-emblem.png" alt="" />
         </div>
         <p className="eyebrow">{t('entry.eyebrow')}</p>
 

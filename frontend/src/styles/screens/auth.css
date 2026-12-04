@@ -1,90 +1,231 @@
 .login-page {
+  --font-xl: 30px;
+  --font-lg: 19px;
+  --font-md: 17px;
+  --font-base: 16px;
+  --font-sm: 14px;
+  --h-input: 46px;
+  --tap-target: 50px;
+  --login-head: calc(var(--space-8) + var(--space-7));
   position: relative;
-  display: flex;
-  align-items: center;
-  justify-content: center;
+  display: grid;
+  grid-template-columns: 27fr 23fr;
   min-height: 100vh;
-  padding: var(--space-6);
-  background: var(--surface);
+  overflow: hidden;
+  background: var(--bg);
 }
 
-/* The login sits outside the app shell, so it lays its own brick backdrop
-   rather than inheriting the one keyed to .navbar. */
-.login-page::before {
-  content: '';
-  position: fixed;
+.login-hero {
+  position: relative;
+  z-index: 1;
+  min-height: 100vh;
+}
+
+.login-hero-art {
+  position: absolute;
   inset: 0;
-  background-image: url('/branding/ShaxianBricks.png');
-  background-size: cover;
-  background-position: center;
-  opacity: 0.25;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+
+.login-hero-layer {
+  clip-path: url(#login-clip-side);
+}
+
+.login-hero-ground {
+  fill: var(--ink);
+}
+
+.login-scrim-clear {
+  stop-color: var(--ink);
+  stop-opacity: 0;
+}
+
+.login-scrim-dark {
+  stop-color: var(--ink);
+}
+
+.login-wave {
+  overflow: visible;
+}
+
+.login-wave-base {
+  display: none;
+}
+
+.login-wave-line {
+  fill: none;
+  stroke: var(--brand);
+  stroke-width: var(--space-1);
+  stroke-linecap: round;
+}
+
+.login-hero-copy {
+  position: absolute;
+  left: var(--space-7);
+  right: calc(var(--space-8) * 1.5);
+  bottom: var(--space-7);
+  z-index: 1;
+  color: var(--bg);
+}
+
+.login-hero-name {
+  font-size: var(--font-xl);
+  font-weight: var(--weight-display);
+  letter-spacing: var(--track-xl);
+  line-height: var(--leading-tight);
+}
+
+.login-hero-tagline {
+  margin-top: var(--space-1);
+  font-size: var(--font-lg);
+}
+
+.login-hero-rule {
+  display: block;
+  width: var(--space-7);
+  height: var(--space-1);
+  margin: var(--space-4) 0;
+  border-radius: var(--radius-pill);
+  background: var(--brand);
+}
+
+.login-hero-hours {
+  font-size: var(--font-sm);
+  color: var(--ink-soft);
+}
+
+.login-decor {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  left: calc(54% - var(--space-8) * 2);
+  z-index: 0;
+  overflow: hidden;
   pointer-events: none;
 }
 
-.login-shell {
+.login-orb,
+.login-ring,
+.login-bubble {
+  position: absolute;
+  border-radius: var(--radius-pill);
+  will-change: transform;
+}
+
+.login-orb {
+  top: calc(var(--space-8) * -2);
+  right: calc(var(--space-8) * -2);
+  width: calc(var(--space-8) * 5.5);
+  height: calc(var(--space-8) * 5.5);
+  background: var(--brand-tint);
+  animation: login-drift 22s ease-in-out infinite alternate;
+}
+
+.login-ring {
+  bottom: calc(var(--space-8) * -1.5);
+  left: var(--space-6);
+  width: calc(var(--space-8) * 4);
+  height: calc(var(--space-8) * 4);
+  border: var(--space-5) solid var(--brand-tint);
+  animation: login-drift-wide 26s ease-in-out infinite alternate;
+}
+
+.login-bubble {
+  bottom: calc(var(--space-7) * -1);
+  opacity: 0;
+  will-change: transform, opacity;
+  animation: login-rise var(--rise) ease-in-out var(--delay) infinite;
+}
+
+.login-bubble:nth-child(3) {
+  --rise: 18s;
+  --delay: -2s;
+  left: 10%;
+  width: var(--space-6);
+  height: var(--space-6);
+  background: var(--brand-tint);
+}
+
+.login-bubble:nth-child(4) {
+  --rise: 14s;
+  --delay: -9s;
+  left: 26%;
+  width: var(--space-4);
+  height: var(--space-4);
+  border: var(--rule-heavy) solid var(--brand);
+}
+
+.login-bubble:nth-child(5) {
+  --rise: 24s;
+  --delay: -5s;
+  left: 46%;
+  width: var(--space-7);
+  height: var(--space-7);
+  border: var(--space-1) solid var(--brand-tint);
+}
+
+.login-bubble:nth-child(6) {
+  --rise: 16s;
+  --delay: -12s;
+  left: 68%;
+  width: var(--space-5);
+  height: var(--space-5);
+  background: var(--brand-tint);
+}
+
+.login-bubble:nth-child(7) {
+  --rise: 12s;
+  --delay: -3s;
+  left: 88%;
+  width: var(--space-3);
+  height: var(--space-3);
+  background: var(--brand);
+}
+
+.login-bubble:nth-child(8) {
+  --rise: 20s;
+  --delay: -15s;
+  left: 58%;
+  width: var(--space-4);
+  height: var(--space-4);
+  border: var(--rule-heavy) solid var(--brand-tint);
+}
+
+.login-panel {
   position: relative;
-  width: 100%;
-  max-width: 940px;
+  z-index: 2;
+  display: grid;
+  grid-template-rows: var(--login-head) 1fr var(--login-head);
+  justify-items: center;
+  padding: 0 var(--space-6);
 }
 
-.login-split {
+.login-head {
   display: flex;
-  align-items: stretch;
+  align-items: flex-end;
   justify-content: center;
-  gap: var(--space-6);
-}
-
-.login-art {
-  flex: 0 1 360px;
-  display: grid; 
-  place-items: center;
-  padding: var(--space-5);
-  background: var(--bg);
-  border: 1px solid var(--border);
-}
-
-.login-art img {
-  width: 100%;
-  max-height: 100%;
-  height: auto;
-  object-fit: contain;
-}
-
-/* The hint sits outside the card, so the card has to grow to fill the column —
-   otherwise the seal panel stretches to the hint and the two panels end on
-   different lines. */
-.login-form {
-  flex: 0 1 460px;
-  min-width: 0;
-  display: flex;
-  flex-direction: column;
-}
-
-.login-card {
-  flex: 1;
-  display: flex;
-  flex-direction: column;
-  justify-content: center;
-  padding: var(--space-7) var(--space-6);
-  background: var(--bg);
-  border: 1px solid var(--border);
 }
 
 .login-logo {
-  display: block;
-  width: 50%;
+  width: calc(var(--space-8) * 4);
   height: auto;
-  margin: 0 auto var(--space-4);
+}
+
+.login-form {
+  align-self: center;
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  max-width: calc(var(--space-8) * 6.5);
+  padding: var(--space-4) 0;
 }
 
 .login-title {
-  margin-bottom: var(--space-1);
-  color: var(--red-logo);
-  font-size: var(--font-xl);
-  font-weight: var(--weight-display);
+  margin-bottom: var(--space-2);
   text-align: center;
-  text-transform: none;
-  letter-spacing: normal;
 }
 
 .login-subtitle {
@@ -94,29 +235,122 @@
   text-align: center;
 }
 
-/* Phones get the form alone — the seal panel is decoration and would push the
-   fields below the fold. */
-@media (max-width: 720px) {
-  .login-art {
+.login-form .primary-btn {
+  width: 100%;
+  height: var(--tap-target);
+  margin-top: var(--space-2);
+  font-size: var(--font-base);
+}
+
+.login-forgot {
+  margin-top: var(--space-5);
+  color: var(--text-muted);
+  font-size: var(--font-sm);
+  text-align: center;
+}
+
+@keyframes login-drift {
+  0% {
+    transform: translate(0, 0) scale(1);
+  }
+  35% {
+    transform: translate(calc(var(--space-6) * -1), var(--space-7)) scale(1.05);
+  }
+  70% {
+    transform: translate(var(--space-4), calc(var(--space-8) + var(--space-4))) scale(0.97);
+  }
+  100% {
+    transform: translate(calc(var(--space-5) * -1), var(--space-6)) scale(1.03);
+  }
+}
+
+@keyframes login-drift-wide {
+  0% {
+    transform: translate(0, 0) rotate(0);
+  }
+  40% {
+    transform: translate(var(--space-6), calc(var(--space-6) * -1)) rotate(8deg);
+  }
+  100% {
+    transform: translate(calc(var(--space-5) * -1), calc(var(--space-8) * -1)) rotate(-6deg);
+  }
+}
+
+@keyframes login-rise {
+  0% {
+    opacity: 0;
+    transform: translate(0, 0) scale(0.6);
+  }
+  12% {
+    opacity: 0.9;
+  }
+  30% {
+    transform: translate(var(--space-4), -30vh) scale(0.85);
+  }
+  60% {
+    transform: translate(calc(var(--space-4) * -1), -62vh) scale(1);
+  }
+  85% {
+    opacity: 0.7;
+  }
+  100% {
+    opacity: 0;
+    transform: translate(var(--space-3), -105vh) scale(1.05);
+  }
+}
+
+@media (max-width: 900px) {
+  .login-page {
+    --login-head: calc(var(--space-8) + var(--space-4));
+    grid-template-columns: 1fr;
+    grid-template-rows: auto 1fr;
+  }
+
+  .login-hero {
+    min-height: calc(var(--space-8) * 4);
+  }
+
+  .login-hero-layer {
+    clip-path: url(#login-clip-base);
+  }
+
+  .login-wave-side,
+  .login-hero-copy {
     display: none;
   }
 
-  .login-split {
-    max-width: 460px;
+  .login-wave-base {
+    display: block;
+  }
+
+  .login-decor {
+    top: calc(var(--space-8) * 3);
+    left: 0;
+  }
+
+  .login-ring {
+    left: calc(var(--space-8) * -1.5);
+  }
+
+  .login-panel {
+    grid-template-rows: var(--login-head) auto;
+    padding: 0 var(--space-4) var(--space-7);
+  }
+
+  .login-logo {
+    width: calc(var(--space-8) * 3.5);
   }
 }
 
-.login-form .primary-btn {
-  width: 100%;
-  margin-top: var(--space-2);
-}
+@media (prefers-reduced-motion: reduce) {
+  .login-orb,
+  .login-ring {
+    animation: none;
+  }
 
-.login-hint {
-  margin-top: var(--space-4);
-  text-align: center;
-  font-size: var(--font-sm);
-  color: var(--text-muted);
-  text-align: center;
+  .login-bubble {
+    display: none;
+  }
 }
 
 .detail-list {

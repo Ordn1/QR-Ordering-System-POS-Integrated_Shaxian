@@ -8,7 +8,6 @@ import {
   ShieldCheck,
   ShoppingBag,
   Trash2,
-  UtensilsCrossed,
 } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -42,6 +41,7 @@ import { peso, queueLabel, shortDate } from '../../lib/format';
 import { menuImageUrl } from '../../lib/menuImage';
 import { tenderReady } from '../../lib/tender';
 import { toast } from '../../store/toastStore';
+import DishPlaceholder from '../../components/shared/DishPlaceholder';
 
 const PRIORITY_OPTIONS = [
   { value: 'standard', label: 'Standard (12% VAT)' },
@@ -474,8 +474,8 @@ export default function PosPage() {
         <div className="stack-4">
           <section
             style={{
-              background: 'var(--surface, #ffffff)',
-              border: '1px solid var(--border-strong, #c9c4bc)',
+              background: 'var(--surface)',
+              border: '1px solid var(--border-strong)',
               padding: 'var(--space-3) var(--space-4)',
               display: 'grid',
               gridTemplateColumns: 'minmax(320px, 460px) 1fr',
@@ -581,8 +581,8 @@ export default function PosPage() {
                   style={{
                     padding: 'var(--space-3)',
                     marginBottom: 'var(--space-3)',
-                    border: '2px solid var(--red-primary, #9e1b1b)',
-                    background: 'var(--cream, #f7f3eb)',
+                    border: '2px solid var(--brand)',
+                    background: 'var(--brand-tint)',
                     display: 'flex',
                     justifyContent: 'space-between',
                     alignItems: 'center',
@@ -594,7 +594,7 @@ export default function PosPage() {
                       Settling Recalled QR Order {queueLabel(recalledOrder.queue_number)} · Table {recalledOrder.table_number}
                     </strong>
                     <p style={{ margin: '2px 0 0', fontSize: 'var(--font-sm)' }}>
-                      Key the codes into Columbia POS, then settle on the right, or switch to Walk-In Mode to punch a new counter order.
+                      Key the dishes into the shop register, then settle on the right, or switch to Walk-In Mode to punch a new counter order.
                     </p>
                   </div>
                   <Button variant="secondary" icon={RotateCcw} onClick={switchToWalkInMode}>
@@ -671,9 +671,9 @@ export default function PosPage() {
                         textAlign: 'left',
                         padding: 'var(--space-2)',
                         border: inTicket
-                          ? '2px solid var(--red-primary, #9e1b1b)'
-                          : '1px solid var(--border, #d6d3cd)',
-                        background: 'var(--surface, #ffffff)',
+                          ? '2px solid var(--brand)'
+                          : '1px solid var(--border)',
+                        background: 'var(--surface)',
                         cursor: 'pointer',
                         gap: '6px',
                         opacity: recalledOrder ? 0.6 : 1,
@@ -683,7 +683,7 @@ export default function PosPage() {
                         style={{
                           width: '100%',
                           height: '110px',
-                          background: 'var(--cream, #f7f3eb)',
+                          background: 'var(--surface-2)',
                           display: 'flex',
                           alignItems: 'center',
                           justifyContent: 'center',
@@ -697,7 +697,7 @@ export default function PosPage() {
                             style={{ width: '100%', height: '100%', objectFit: 'cover' }}
                           />
                         ) : (
-                          <UtensilsCrossed size={24} />
+                          <DishPlaceholder />
                         )}
                       </div>
                       <div
@@ -746,8 +746,8 @@ export default function PosPage() {
                     <div
                       style={{
                         padding: 'var(--space-3)',
-                        border: '2px solid var(--red-primary, #9e1b1b)',
-                        background: 'var(--cream, #f7f3eb)',
+                        border: '2px solid var(--brand)',
+                        background: 'var(--brand-tint)',
                         display: 'flex',
                         justifyContent: 'space-between',
                         alignItems: 'center',
@@ -777,7 +777,7 @@ export default function PosPage() {
                       </Button>
                     </div>
 
-                    <p className="eyebrow">{t('staff.keyIntoColumbia')}</p>
+                    <p className="eyebrow">{t('staff.keyIntoRegister')}</p>
                     <RegisterCodeList
                       items={recalledOrder.items ?? []}
                       isDiscounted={recalledDiscounted}
@@ -833,8 +833,8 @@ export default function PosPage() {
                       <div
                         style={{
                           padding: 'var(--space-3)',
-                          border: '1px solid var(--border, #d6d3cd)',
-                          background: 'var(--cream, #f7f3eb)',
+                          border: '1px solid var(--border)',
+                          background: 'var(--surface)',
                           display: 'flex',
                           alignItems: 'center',
                           gap: 'var(--space-2)',
@@ -895,8 +895,8 @@ export default function PosPage() {
                         className="stack-2"
                         style={{
                           padding: 'var(--space-3)',
-                          border: '1px solid var(--border, #d6d3cd)',
-                          background: 'var(--cream, #f7f3eb)',
+                          border: '1px solid var(--border)',
+                          background: 'var(--surface)',
                         }}
                       >
                         <div
@@ -934,7 +934,7 @@ export default function PosPage() {
 
                     <div
                       style={{
-                        borderTop: '1px solid var(--border, #d6d3cd)',
+                        borderTop: '1px solid var(--border)',
                         paddingTop: 'var(--space-2)',
                       }}
                     >

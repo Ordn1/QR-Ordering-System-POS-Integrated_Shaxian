@@ -1,8 +1,8 @@
 # UIDesign.md
 
 **System:** QR-Based Table Ordering System
-**Direction:** Shaxian Snacks (Davao) brand palette · macOS-grade typographic restraint · sharp-edged, borderless, flat
-**Font:** Inter · **Icons:** Lucide · **Charts:** Recharts
+**Direction:** Ramyeonbar 99 (Matina, Davao) brand palette · modern minimal · soft-cornered, borderless, flat
+**Font:** Poppins · **Icons:** Lucide · **Charts:** Recharts
 **Document role:** The authoritative definition of every visual value, component appearance, and interaction behavior
 
 ---
@@ -23,29 +23,27 @@ Read `ProjectOverview.md`, `Database.md`, and `CodeStructure.md` first. Then Sec
 
 ## 1. Design thesis
 
-The restaurant's identity is a Chinese street-food house: aged paper, seal-stamp red, ink-brush black. The software is a working tool used at a counter during a lunch rush, and by a seventy-year-old holding a phone at arm's length.
+The restaurant is a 24-hour Korean street food and cafe: an amber-yellow sign over a black fascia, white walls, black and white metal chairs. Its emblem is a navy-black bowl badge with amber noodles and red chopsticks. The software is a working tool used at a counter at 2 a.m. as much as at noon, and by a seventy-year-old holding a phone at arm's length.
 
 Those two facts set the whole direction:
 
-**The brand appears in small, deliberate places. The working surface stays quiet.** Cream and red identify the system — navbar, modal headers, section markers, charts. Everything a person actually reads or clicks sits on white or near-white. A saturated interface would be on-brand and unusable.
+**The brand appears in small, deliberate places. The working surface stays quiet.** Yellow and ink identify the system — the ink navbar, active bars, primary actions, charts. Everything a person actually reads sits on white or near-white. Yellow is a fill, never text on white: it cannot reach 3:1 there.
 
-**Nothing is rounded.** No card, button, input, table, or modal has a corner radius. The only exception in the entire system is the status badge, which is a full pill. That one exception is what makes badges instantly scannable — they are the only round thing on screen.
+**Corners are soft and consistent.** Controls (buttons, inputs, chips, tabs) take `--radius-sm` (8px). Containers (cards, modals, sheets, panels) take `--radius` (12px). Badges, counts and dots are full pills. There is no other radius.
 
 **Nothing is outlined that does not need to be.** Separation comes from whitespace and hairlines, not boxes. Tables have no grid. Icons have no containers. Cards have one hairline and nothing more.
 
-### 1.1 The signature: the seal square
+### 1.1 The signature: the chopstick mark
 
-Shaxian's poster carries a red seal stamp — the small square chop in the corner. That square is this system's recurring mark: **a solid red square, 6×6px, sharp-cornered.**
+The emblem's chopsticks give this system its recurring mark: **a 4×16px `--brand` bar with pill ends** (`.mark`).
 
-It appears in exactly seven places and nowhere else:
+It appears in exactly these places and nowhere else:
 
-- Under the active navbar item, as a 3px red bar
-- Under the active customer category tab, as the same 3px bar, which slides between tabs
-- Before a section heading, as a 6px square
-- In a modal header, before the title
-- As the required-field marker on forms
-- On the order-status stepper, marking each reached step; a step reached by a live update is *stamped* in (§14)
-- As the menu-code chip (`A1`, `A3s`, `D2+`) in the top-left corner of a dish photo — the code from the shop's printed menu board, bold white on solid `--red`, sharp-cornered, `--h-badge` tall. It appears on the admin menu table and cards and on the customer menu card and item sheet. White on `--red` is about 6.5:1, so the small type passes AA; it scales with the badge tokens at the bigger menu sizes
+- Before a section heading, a card title and a modal title
+- Under the active navbar item and the active customer category tab, as a 3px `--brand` bar (`--mark-bar`), which slides between tabs
+- On the order-status stepper, marking each reached step; a step reached by a live update is *punched* in (§14)
+
+The required-field marker is a separate, smaller sign: a 6px `--accent` dot (`.mark-dot`) after the label.
 
 It is never decorative. It always marks *this one, here*. Used more freely it becomes wallpaper and stops meaning anything.
 
@@ -53,12 +51,14 @@ It is never decorative. It always marks *this one, here*. Used more freely it be
 
 The reference screenshots are anti-examples as much as examples. Explicitly rejected:
 
-- Rounded cards with drop shadows floating on a tinted page
+- Cards with drop shadows floating on a tinted page
 - Icons in tinted rounded squares
 - Gradient fills, glassmorphism, neon accents
 - Full-width colored hero bars
 - Emoji anywhere in the interface
 - Decorative illustration in working screens
+
+**Two exceptions.** The sign-in screen is a brand moment, not a working surface, so it may carry the storefront photo cropped around the sign and fading into ink, a noodle-wave edge traced in `--brand` that sways in place, two faint `--brand-tint` circles (bowl rims) that drift and pass behind the wave, and small bubbles that rise; it also sets its own larger type and control sizes; every one of these stops under reduced motion. The customer group-order banner is square-cornered and carries a `--brand` edge that fades to white across the card. Nothing else may borrow these exceptions.
 
 ### 1.3 The showcase layer
 
@@ -67,29 +67,29 @@ On the customer ordering screens, and only there, the dishes themselves are show
 | Screen | Showcase |
 |---|---|
 | Menu | Each card's photo becomes a depth-mapped relief that tilts with scroll and drag; hot dishes steam. The real photo stays the first thing a diner sees |
-| Item sheet | The dish's 3D model on a turntable, spun by drag, with a Photo / 3D switch back to the real photo |
-| Cart | A red-lacquer tray holding the cart's 3D dishes; bowls stack with quantity |
+| Item sheet | The dish's photo in relief, turned by drag, with a Photo / 3D switch back to the real photo |
+| Cart | A black serving tray on a warm liner holding the cart's dishes in relief; dishes stack with quantity |
 | Receipt and status | None — the order's progress is drawn flat by the stage illustrations (§1.4) |
 
-**The dish kit.** Menu items can have a 3D model built in code from the house tableware — the gold speckled calligraphy bowl, the rounded-square plate, the porcelain rice bowl, the steel steamer, the clay jar — and its toppings. Nothing is downloaded or licensed. Each model is tuned side by side with its photo at `/dev/dishes`. A menu item's `model_filename` names its built-in recipe (`wonton`); an item with no recipe, or an unknown name, uses the relief — its photo raised by a depth map from `backend/jobs/depth_maps.py`.
+**The relief.** Every dish with a photo is raised by its depth map from `backend/jobs/depth_maps.py`. There are no hand-built 3D dish models. A dish with no photo shows the bowl emblem on a `--brand-tint` tile (`DishPlaceholder`) and never enters the 3D layer.
 
-It is a progressive upgrade. The flat photo renders first and stays underneath, and the 3D fades in over it once loaded. It stays on at every menu size, because the bigger sizes are the same restaurant seen closer (§15). It is off with high contrast, with reduced motion, without WebGL2, on devices reporting under 4 GB of memory, and for the rest of the session once the frame rate stays low. The List size skips the card relief, whose thumbnails are too small for it, and Bigger buttons turns off drag-tilt. Staff and admin screens never use it.
+It is a progressive upgrade. The flat photo renders first and stays underneath, and the relief fades in over it once loaded. It stays on at every menu size, because the bigger sizes are the same restaurant seen closer (§15). It is off with high contrast, with reduced motion, without WebGL2, on devices reporting under 4 GB of memory, and for the rest of the session once the frame rate stays low. The List size skips the card relief, whose thumbnails are too small for it, and Bigger buttons turns off drag-tilt. Staff and admin screens never use it.
 
 ### 1.4 Stage illustrations
 
 The receipt and order-status screens show where the order is with one illustration per stage. They are the only illustrations in the product, and they carry information: each picture is the order's state, the same fact as the caption under it and the stepper below it. §1.2's ban on decorative illustration therefore does not reach them, and nothing else may borrow the exception. They are flat SVG with CSS motion, so they show on every phone, in both modes, with no 3D.
 
-**Style: soft-shaded flat.** Rounded shapes in token colors only (`--illo-*`, `--dish-*`, `--red`, `--green`, `--cream`); one darker shade on the side away from the light and one white highlight toward it; light from the top left; every object stands on a soft ground shadow. No outlines, no gradients, and no text except the queue number on the ticket. Each is drawn on a 200×160 grid on `--cream`, at most `--illo-width` wide, and scales as one image: its colors and label size come from `--illo-*` tokens, so the bigger menu sizes do not thicken or enlarge the drawing. The seal pressed on the ticket is a drawing of the chop the brand's square comes from, not the 6px mark of §1.1.
+**Style: soft-shaded flat.** Rounded shapes in token colors only (`--illo-*`, `--dish-*`, `--brand`, `--ink`, `--accent`, `--green`); one darker shade on the side away from the light and one white highlight toward it; light from the top left; every object stands on a soft ground shadow. No outlines, no gradients, and no text except the queue number on the ticket. Each is drawn on a 200×160 grid on the page background, at most `--illo-width` wide, and scales as one image: its colors and label size come from `--illo-*` tokens, so the bigger menu sizes do not thicken or enlarge the drawing. The stamp pressed on the ticket is a round yellow bowl-emblem stamp, not the chopstick mark of §1.1.
 
 | Order state | Illustration | Idle loop | Arrival (live update only) | Tap |
 |---|---|---|---|---|
 | Waiting for payment | A receipt printer with its ticket out, a peso coin above | The coin bobs and flips; the ticket sways; the status light blinks | The ticket feeds out line by line while the printer shudders; the coin pops in | The coin flips |
-| Received | The order's ticket on a rail, after the tickets of the orders still ahead | The tickets sway | A rubber stamp drops, presses the red seal on with an ink ring and lifts away. When an order ahead is served, its ticket slides off and ours moves up | Stamps again |
+| Received | The order's ticket on a rail, after the tickets of the orders still ahead | The tickets sway | A rubber stamp drops, presses the round yellow bowl stamp on with an ink ring and lifts away. When an order ahead is served, its ticket slides off and ours moves up | Stamps again |
 | In the kitchen | A wok over the burner | Flames flicker out of step; the wok tosses and noodles, greens, carrot and meat arc out and back; steam; sparks | The burner ignites from the middle outward, then the food drops in | The flames flare |
-| Ready for pickup | A brass service bell beside a steaming bowl | Every few seconds the bell is pressed, rocks, and rings arcs out | It rings with a burst of sparkles; the phone vibrates | Rings |
-| Completed | The house bowl of wonton soup on a red lacquer tray, chopsticks beside it | Steam rises; a sparkle now and then | The bowl lands, a green check pops and draws its tick, confetti bursts | Confetti again |
+| Ready for pickup | A brass service bell beside a steaming gold ramyeon pot | Every few seconds the bell is pressed, rocks, and rings arcs out | It rings with a burst of sparkles; the phone vibrates | Rings |
+| Completed | A gold ramyeon pot — noodles, half egg, seaweed — on a black tray, steel chopsticks beside it | Steam rises; a sparkle now and then | The bowl lands, a green check pops and draws its tick, confetti bursts | Confetti again |
 
-The illustration sits straight on the page's `--cream`, with no box, border, rule or clipping edge around it. Under it, one line names the stage with a sentence under it (how many orders are ahead while the order waits), announced to screen readers, and the sound switch. The illustration itself is hidden from screen readers; the caption says the same thing. Tapping the illustration makes it react; nothing tapped changes the order. Sound is off until the diner turns it on. A page load shows the current stage settled; only a live update plays its arrival.
+The illustration sits straight on the page background, with no box, border, rule or clipping edge around it. Under it, one line names the stage with a sentence under it (how many orders are ahead while the order waits), announced to screen readers, and the sound switch. The illustration itself is hidden from screen readers; the caption says the same thing. Tapping the illustration makes it react; nothing tapped changes the order. Sound is off until the diner turns it on. A page load shows the current stage settled; only a live update plays its arrival.
 
 ---
 
@@ -99,13 +99,17 @@ The illustration sits straight on the page's `--cream`, with no box, border, rul
 
 | Token | Hex | Use |
 |---|---|---|
-| `--cream` | `#F7F2E8` | Navbar, modal headers, table header rows |
-| `--cream-deep` | `#EFE7D6` | Cream surfaces needing separation from cream |
-| `--red` | `#B32821` | Brand identity only — logo, seal mark, active indicators, headings |
-| `--red-deep` | `#8A1D18` | Chart shading, pressed brand states |
-| `--ink` | `#1A1A1A` | Primary text, primary buttons |
+| `--brand` | `#F5A50A` | Emblem amber-yellow. Primary buttons, add button, active bars, counts, the mark. A fill only — never text on white |
+| `--brand-hover` | `#E39400` | Hover and pressed brand fills |
+| `--brand-strong` | `#B87500` | Brand-colored icons and chart series on white (≥ 3:1) |
+| `--brand-text` | `#8A5A00` | The rare brand-colored text on white (≥ 4.5:1) |
+| `--brand-tint` | `#FFF6E0` | Soft surfaces: notes, offers, selected rows, the photo placeholder |
+| `--ink` | `#0B1020` | Logo near-black. Text, the navbar, dark surfaces, text on `--brand` (≈ 9:1) |
+| `--ink-soft` | `#C9CCD6` | Text and icons on `--ink` |
+| `--ink-raised` | `#1C2236` | Hover on `--ink` |
+| `--accent` | `#E8114B` | Emblem chopstick red. Required-field dot, confetti, a chart series. Never a fill for actions |
 
-**`--red` is never a button fill.** It identifies the system; it does not signal an action. Primary action buttons are ink black. This keeps brand red from competing with destructive red, which sits three rows down in this table and means something entirely different.
+**The brand is the primary action color.** Yellow with ink text is the shop's sign and the system's "go". Destructive red (`--danger`) is deep and cool, so it never reads as `--accent`.
 
 ### 2.2 Surfaces and text
 
@@ -131,7 +135,7 @@ Deep and desaturated. Never neon.
 | `--danger` | `#9B1C1C` | Delete, remove |
 | `--blue` | `#1D4E89` | View, inspect |
 
-`--danger` is deliberately cooler and darker than `--red` so the two are distinguishable when adjacent.
+`--danger` is deliberately cooler and darker than `--accent` so the two are distinguishable when adjacent.
 
 Each has a `-tint` at roughly 8% opacity for badge and hover backgrounds:
 `--green-tint #E8F3EE` · `--amber-tint #FBF3E4` · `--danger-tint #F7E9E9` · `--blue-tint #E9EFF6`
@@ -155,31 +159,26 @@ Badges only.
 Deep, shaded, drawn from the brand rather than a default library ramp:
 
 ```
---chart-1: #B32821   --chart-2: #8A1D18   --chart-3: #1A1A1A
---chart-4: #6B7280   --chart-5: #B57614   --chart-6: #1E7B4D
+--chart-1: #0B1020   --chart-2: #E8114B   --chart-3: #6B7280
+--chart-4: #1D4E89   --chart-5: #B87500   --chart-6: #1E7B4D
 ```
 
-Sequential ramps interpolate `--red` → `--red-deep`. Gridlines are `--surface-2`. No legends with colored dots — label the series directly.
+Series use `--chart-1`, `--chart-5`, `--chart-6` in that order. Sequential ramps interpolate `--brand-tint` → `--brand-strong`. Gridlines are `--surface-2`. No legends with colored dots — label the series directly.
 
 ---
 
 ## 3. Typography
 
-**Inter**, one family, everywhere. No secondary display face — the restraint *is* the macOS quality.
+**Poppins**, one family, everywhere, self-hosted in `public/fonts/`. Its geometric shapes match the logo's tagline. Korean names fall back to the device's Hangul font: Apple SD Gothic Neo, Noto Sans KR, Malgun Gothic.
 
-### 3.1 Making Inter read like macOS
-
-Three settings do most of the work. Apply globally:
+### 3.1 Rendering
 
 ```css
 html {
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
-  font-feature-settings: 'cv11', 'ss01';
 }
 ```
-
-`cv11` and `ss01` are Inter's alternate glyph sets — single-storey `a`, straight-tailed `l` — which is precisely what separates it from a generic web sans and lands it near SF Pro. Without these, Inter looks like every other interface font.
 
 ### 3.2 Scale
 
@@ -194,7 +193,7 @@ html {
 
 Weights: **400** body · **500** emphasis and small caps · **600** headings and buttons · **700** h1 and KPI values. Nothing else. No 300, no 800.
 
-Negative tracking on large sizes only. Positive tracking on `--font-xs` uppercase only. Body text is never tracked.
+Headings are sentence case and `--ink`. Negative tracking on large sizes only. Positive tracking on `--font-xs` uppercase only. Body text is never tracked.
 
 ### 3.3 Line height
 
@@ -227,11 +226,13 @@ Nothing between. No 10px, no 15px, no 18px. Arbitrary spacing is the single loud
 ### 4.2 Edges
 
 ```css
---radius: 0;
---radius-pill: 999px;   /* status badges only */
+--radius-xs: 4px;      /* checkboxes */
+--radius-sm: 8px;      /* buttons, inputs, chips, tabs, thumbnails */
+--radius: 12px;        /* cards, modals, sheets, panels */
+--radius-pill: 999px;  /* badges, counts, dots, radios, switches */
 ```
 
-`--radius` is zero and there is no third value. If a component appears to need a small radius, it does not.
+A bottom sheet rounds its top corners only. There is no fifth value.
 
 ### 4.3 Elevation
 
@@ -242,7 +243,7 @@ Flat by default. Depth is rationed.
 | `--shadow-none` | `none` | Default for everything |
 | `--shadow-raised` | `0 1px 2px rgba(0,0,0,.04), 0 2px 8px rgba(0,0,0,.04)` | Hover lift on cards and rows |
 | `--shadow-modal` | `0 8px 32px rgba(0,0,0,.12)` | Modals only |
-| `--glow-focus` | `0 0 0 3px rgba(179,40,33,.14)` | Keyboard focus ring |
+| `--glow-focus` | `0 0 0 2px var(--bg), 0 0 0 4px var(--ink)` | Keyboard focus ring — ink, because yellow cannot reach 3:1 on white |
 | `--glow-hover` | `0 0 0 3px rgba(0,0,0,.05)` | Subtle hover ring |
 
 Cards, tables, inputs, and buttons carry **no shadow at rest**. Separation comes from a `1px solid var(--border)` hairline.
@@ -286,7 +287,7 @@ Card content sits at `z-index: 1` and reads over it. No container, no tint, no g
 
 ## 6. Buttons
 
-Sharp corners. Label centered. Groups right-aligned.
+`--radius-sm` corners. Label centered. Groups right-aligned.
 
 ### 6.1 The two classes
 
@@ -300,7 +301,7 @@ This split is deliberate: it satisfies hover-reveal where color is decorative, a
 
 | Class | Rest | Hover |
 |---|---|---|
-| `.primary-btn` | `--ink` fill, white text | `#000` |
+| `.primary-btn` | `--brand` fill, `--ink` text | `--brand-hover` |
 | `.secondary-btn` | White fill, `--border-strong` hairline, `--text` | `--surface` fill |
 | `.ghost-btn` | Transparent, `--text-muted` | `--surface` fill, `--text` |
 | `.wide-create-btn` | `--green` fill, white text | `#186040` |
@@ -310,7 +311,7 @@ This split is deliberate: it satisfies hover-reveal where color is decorative, a
 
 ```
 height: 36px · padding: 0 16px · font: 14px/600
-border-radius: 0 · transition: 120ms ease-out
+border-radius: var(--radius-sm) · transition: 120ms ease-out
 ```
 
 ### 6.3 Icon-only buttons
@@ -358,7 +359,7 @@ Borderless, in the manner of a macOS file list. No grid, no outer frame, no vert
 | Part | Spec |
 |---|---|
 | Outer border | **None** |
-| Header background | `--cream` |
+| Header background | `--surface` |
 | Header text | `--font-xs`, uppercase, 500, `--text-muted` |
 | Header rule | `1px solid var(--border-strong)` below, nothing else |
 | Vertical rules | **None, anywhere** |
@@ -366,7 +367,7 @@ Borderless, in the manner of a macOS file list. No grid, no outer frame, no vert
 | Zebra | Even rows `--surface` |
 | Row height | 44px standard, 52px comfortable |
 | Cell padding | `0 16px` |
-| Row hover | `--cream-deep`, 120ms |
+| Row hover | `--brand-tint`, 120ms |
 
 ### 7.2 Alignment
 
@@ -390,13 +391,13 @@ Order is invariant system-wide: **view → edit → delete**, left to right.
 
 ### 7.5 Variants
 
-`.data-table` standard · `.compact-table` 36px rows for dense admin views · `.queue-table` 52px rows, kitchen display, no zebra, priority rows carry a 3px `--red` left edge.
+`.data-table` standard · `.compact-table` 36px rows for dense admin views · `.queue-table` 52px rows, kitchen display, no zebra, priority rows carry a 3px `--brand` left edge.
 
 ---
 
 ## 8. KPI cards
 
-Sharp. One hairline. Right-aligned content. Watermark icon.
+`--radius` corners. One hairline. Right-aligned content. Watermark icon.
 
 ```
 ┌───────────────────────────────┐
@@ -412,7 +413,7 @@ Sharp. One hairline. Right-aligned content. Watermark icon.
 |---|---|
 | Background | `--bg` |
 | Border | `1px solid var(--border)` |
-| Radius | 0 |
+| Radius | `--radius` |
 | Padding | `--space-5` |
 | Min height | 120px |
 | Content alignment | **Right** |
@@ -430,7 +431,7 @@ Grid: 4 across desktop, 2 tablet, 1 phone, `--space-4` gap.
 
 ## 9. Status badges
 
-The only rounded element in the system.
+Full pills, like every count and dot.
 
 ```
 border-radius: var(--radius-pill)
@@ -477,7 +478,7 @@ Header / body / footer. No X.
 
 ```
 ┌─────────────────────────────────────┐
-│ ▪ Edit Menu Item                    │  cream header
+│ ▎ Edit Menu Item                    │  white header
 ├─────────────────────────────────────┤
 │                                     │
 │  Name        [                   ]  │  white body
@@ -492,10 +493,10 @@ Header / body / footer. No X.
 | Part | Spec |
 |---|---|
 | Backdrop | `rgba(0,0,0,.35)`, `backdrop-filter: blur(2px)` |
-| Container | `--bg`, `--shadow-modal`, radius 0 |
+| Container | `--bg`, `--shadow-modal`, `--radius`, clipped |
 | Width | 480px small · 640px default · 880px large |
-| Header | `--cream` bg, `--space-4 --space-5` pad, `1px solid var(--border)` below |
-| Header title | `--font-md`, 600, preceded by the 6px `--red` seal square |
+| Header | `--bg`, `--space-4 --space-5` pad, `1px solid var(--border)` below |
+| Header title | `--font-md`, 600, preceded by the chopstick mark |
 | Body | `--bg`, `--space-5` pad, scrolls past 60vh |
 | Footer | `--bg`, `1px solid var(--border)` above, buttons **right-aligned** |
 
@@ -531,25 +532,25 @@ No scale, no bounce, no spring. Focus traps inside the modal and returns to the 
 
 ## 11. Shell — navbar and layout
 
-Navbar, never a sidebar.
+Navbar, never a sidebar. It is the storefront's black fascia.
 
 ```
 ┌──────────────────────────────────────────────────────────┐
-│ ▪ 沙县  Shaxian   Orders  Queue  Menu  Reports    EN ▾  ⏻ │
-│                   ▔▔▔▔▔▔                                  │
+│ (◉) RAMYEONBAR 99  Dashboard  Menu  POS …   EN FIL BIS  ⏻ │
+│                    ▔▔▔▔▔▔▔▔▔                              │
 └──────────────────────────────────────────────────────────┘
 ```
 
 | Part | Spec |
 |---|---|
-| Background | `--cream` |
+| Background | `--ink` |
 | Height | 56px |
-| Border | `1px solid var(--border-strong)` below |
-| Logo mark | `--red` seal square + wordmark, `--font-md`, 600, `--ink` |
-| Items | `--font-base`, 500, `--text`, `0 --space-4` |
-| Item hover | `--text` → `--ink`, background `--cream-deep` |
-| **Active item** | text 600 `--ink`, **3px `--red` bar** flush to the navbar's bottom edge |
-| Right cluster | language selector, staff identity, sign out |
+| Logo mark | the round emblem (32px) + "RAMYEONBAR" in white and "99" in `--brand`, 700 |
+| Items | `--font-base`, 700, `--ink-soft`, `0 --space-3` |
+| Item hover | white text on `--ink-raised` |
+| **Active item** | white text, **3px `--brand` bar** flush to the navbar's bottom edge |
+| Language | `--ink-soft`; the chosen one `--brand` |
+| Right cluster | language selector, staff identity, sign out (`.navbar-icon-btn`) |
 
 Content sits on `--bg` with a max width of 1440px and `--space-6` horizontal padding.
 
@@ -562,14 +563,14 @@ Page header: h1 left, primary action right, `--space-6` below.
 | Element | Spec |
 |---|---|
 | Label | `--font-sm`, 500, `--text`, `--space-2` below |
-| Required marker | 6px `--red` seal square, after the label |
-| Input | 38px, `1px solid var(--border-strong)`, radius 0, `--space-3` pad, `--font-base` |
+| Required marker | 6px `--accent` dot, after the label |
+| Input | 38px, `1px solid var(--border-strong)`, `--radius-sm`, `--space-3` pad, `--font-base`; an optional leading Lucide icon; password fields carry a show/hide toggle |
 | Focus | border `--ink`, `--glow-focus` ring |
 | Error | border `--danger`, message below in `--font-sm` `--danger` |
 | Disabled | `--surface-2` fill, `--text-faint` |
 | Placeholder | `--text-faint` — hints only, never a substitute for a label |
 | Select | Lucide `ChevronDown` right, 16px |
-| Checkbox / radio | 18px, radius 0 (**including radio** — no exceptions), `--ink` when checked |
+| Checkbox / radio | 18px; checkbox `--radius-xs`, radio a full circle; `--ink` when checked |
 
 Labels sit above inputs, never beside. Vertical stacking survives the bigger menu sizes and narrow phones without reflow.
 
@@ -585,7 +586,7 @@ Recharts. The brand's one saturated moment.
 - **No chart borders, no chart background fills**
 - Direct series labels; no legend with colored dots
 - Bars square-capped — no rounded bar tops
-- Tooltips follow modal styling: cream header, white body, sharp, `--shadow-raised`
+- Tooltips follow modal styling: white, `--radius`, `--shadow-raised`
 - Animation on mount only, 300ms, never on update
 
 ---
@@ -600,14 +601,14 @@ Every animation explains a state change: where something went, or what just chan
 | Glow | 160ms | `ease-out` | Focus and hover rings |
 | Modal fade | 150ms in / 120ms out | `ease-out` / `ease-in` | Modals, toasts, the recommendation overlay |
 | Press | 80ms | `--ease-press` | Buttons and tabs scale to `--press-scale`; steppers, the add button and bottom-bar items to `--press-scale-sm` |
-| Tab slide | 240ms | `--ease-out` | The active category tab's 3px `--red` bar slides to the new tab; the menu grid enters from that side |
+| Tab slide | 240ms | `--ease-out` | The active category tab's 3px `--brand` bar slides to the new tab; the menu grid enters from that side |
 | Fly-to-bag | 450ms | `--ease-out` | The added dish's photo arcs into the Cart tab, then the count bumps |
 | Shared-element morph | 240ms | `--ease-out` | A menu card's photo grows into the item sheet and back; a menu size change reflows in place |
 | Number roll | 240ms | `--ease-out` | Cart count, cart, split-bill and checkout amounts — digits roll to the new value (`<Money>`) |
 | Layout reorder | 240ms | `--ease-out` | Staff queue rows slide to their new position when the queue re-sorts |
-| Seal stamp | `--duration-seal` press + `--duration-stamp` ink | `--ease-press` then `--ease-out` | The order-status step reached by a live update, and a just-placed receipt, stamp in red (see §1.1) |
+| Punch | `--duration-punch` press + `--duration-stamp` ink | `--ease-press` then `--ease-out` | The order-status step reached by a live update, and a just-placed receipt, punch in yellow (see §1.1) |
 
-CSS tokens (`base.css`): `--ease-out` `cubic-bezier(0.22,1,0.36,1)`, `--ease-press` `cubic-bezier(0.55,0,1,0.45)`, `--duration-press` 80ms, `--duration-seal` 180ms, `--duration-move` 240ms, `--duration-stamp` 320ms, `--press-scale` 0.97, `--press-scale-sm` 0.92, `--stamp-scale` 1.6, `--stamp-tilt` −8deg, `--ink-spread` 1.8, `--motion-offset` −8px.
+CSS tokens (`base.css`): `--ease-out` `cubic-bezier(0.22,1,0.36,1)`, `--ease-press` `cubic-bezier(0.55,0,1,0.45)`, `--duration-press` 80ms, `--duration-punch` 180ms, `--duration-move` 240ms, `--duration-stamp` 320ms, `--press-scale` 0.97, `--press-scale-sm` 0.92, `--stamp-scale` 1.6, `--stamp-tilt` −8deg, `--ink-spread` 1.8, `--motion-offset` −8px.
 
 JS values (`src/lib/motion.js`) are the only motion numbers in components: easing, durations (including fly-to-bag 450ms), offsets, fly-to-bag sizes, and the sheet's drag-dismiss thresholds.
 
@@ -631,7 +632,7 @@ Motion components additionally sit under `<MotionConfig reducedMotion="user">`, 
 
 **Showcase motion** (§1.3) follows the same no-overshoot rule, using critically damped easing: relief rises over 0.9s; a dish drops onto the tray over 0.55s and lifts away over 0.4s; the item sheet's model makes one 360° reveal over 1.4s, then turns slowly until touched. Idle sway stays under 2°. Steam is the one continuous effect, and only on dishes marked hot.
 
-**The stage illustrations** (§1.4) are the one place continuous loops, overshoot and squash-and-stretch are allowed, and only inside the illustration area, where they show work happening. They use transform and opacity only, and pause while the card is scrolled off screen. Timing tokens (`base.css`): `--illo-flicker` 0.5s (flames), `--illo-beat` 1.5s (wok toss, hops, sparks), `--illo-drift` 2.6s (steam), `--illo-breath` 3.4s (sway, coin, bell), `--illo-ring` 1.2s (a ring, a coin flip), `--illo-enter` 1.3s (ticket feed, stamp), `--illo-pop` 0.5s, `--illo-burst` 1.6s (sparkles, confetti), `--illo-stagger` 70ms between pieces; `--ease-pop` overshoots, `--ease-swing` drives the loops and `--ease-slam` the stamp's fall. Arrival beats: the ticket feeds in four steps and the coin pops at 1.1s; the stamp lands at 0.42s, the seal appears under it and its ink ring spreads to `--ink-spread`; the flames ignite before the food drops in; the bell rings at once; the check pops as the bowl lands, its tick draws, then confetti. A new stage replaces the old one with a fade and scale (`SWAP` in `lib/motion.js`); sounds and the ready vibration are timed to the hit (`CUES` in `lib/progress.js`). Reduced motion and high contrast show every illustration settled, with no loops.
+**The stage illustrations** (§1.4) are the one place continuous loops, overshoot and squash-and-stretch are allowed, and only inside the illustration area, where they show work happening. They use transform and opacity only, and pause while the card is scrolled off screen. Timing tokens (`base.css`): `--illo-flicker` 0.5s (flames), `--illo-beat` 1.5s (wok toss, hops, sparks), `--illo-drift` 2.6s (steam), `--illo-breath` 3.4s (sway, coin, bell), `--illo-ring` 1.2s (a ring, a coin flip), `--illo-enter` 1.3s (ticket feed, stamp), `--illo-pop` 0.5s, `--illo-burst` 1.6s (sparkles, confetti), `--illo-stagger` 70ms between pieces; `--ease-pop` overshoots, `--ease-swing` drives the loops and `--ease-slam` the stamp's fall. Arrival beats: the ticket feeds in four steps and the coin pops at 1.1s; the stamp lands at 0.42s, the bowl stamp appears under it and its ink ring spreads to `--ink-spread`; the flames ignite before the food drops in; the bell rings at once; the check pops as the bowl lands, its tick draws, then confetti. A new stage replaces the old one with a fade and scale (`SWAP` in `lib/motion.js`); sounds and the ready vibration are timed to the hit (`CUES` in `lib/progress.js`). Reduced motion and high contrast show every illustration settled, with no loops.
 
 ---
 
@@ -669,9 +670,9 @@ Every shared atom rescales because every atom is built from tokens. See `CodeStr
 
 ### 15.2 Contrast
 
-**Body text is near-black on white. Red is reserved for headings and large type only.**
+**Body text is ink on white. Yellow is a fill, never text on white.**
 
-`--red` on `--cream` measures roughly 4.2:1 — acceptable for large display type, below WCAG AA for body. Under high contrast, active tabs, the bottom-bar count, the add button and the code chip use `--red-deep` (9.25:1 on white). High contrast also turns the 3D off: the flat photos are what a low-vision reader needs.
+`--brand` on white measures about 2:1, so it is never text, an icon or a chart series on white. `--ink` on `--brand` is about 9:1, which is why every yellow fill carries ink text. Brand-colored icons use `--brand-strong` (≥ 3:1) and the rare brand text uses `--brand-text` (≥ 4.5:1). High contrast also turns the 3D off: the flat photos are what a low-vision reader needs.
 
 Every high-contrast pairing must clear **7:1 (AAA)** for body and **4.5:1** for large text.
 
@@ -680,7 +681,7 @@ Every high-contrast pairing must clear **7:1 (AAA)** for body and **4.5:1** for 
 | Size | Layout | Add button | Categories |
 |---|---|---|---|
 | Grid | Two columns | `--tap-target` square + | Horizontal tabs |
-| List | One column. A 104px photo beside the name, Chinese name and description. About four dishes per screen (§17.3) | Labelled **Add** | Two-column grid of tabs, every category visible |
+| List | One column. A 104px photo beside the name, Korean name and description. About four dishes per screen (§17.3) | Labelled **Add** | Two-column grid of tabs, every category visible |
 | Large | One column. Name and price first, then a 4:3 photo, then a full-width **Add** | Full width | One picker button opening a sheet of categories |
 
 At List and Large the "MENU" heading is visually hidden, and the header stacks: table number, then the actions. At Large, dish names and prices reach about 200% of Grid (WCAG 1.4.4).
@@ -706,23 +707,22 @@ Shared tokens, separate components. A diner's phone is not an admin console: no 
 | Aspect | Treatment |
 |---|---|
 | Layout | Single column, phone-first, 100% width to 480px |
-| Header | Table number · code keypad (`#`) · search · Aa · EN/FIL/BIS |
+| Header | Table number · search · Aa · EN/FIL/BIS |
 | Navigation | Fixed bottom bar — Menu · Cart · Status · Help |
-| Brand | Leans further in — `--cream` page background, `--red` category markers |
+| Brand | Leans further in — `--surface` page, white cards, `--brand` add buttons, active bars and counts |
 | Menu item | Card in one of three sizes (§15.3); the photo is a showcase relief (§1.3) |
 | Item sheet | Bottom sheet; the photo morphs from the card, then the showcase stage takes over. A Read aloud button appears when the phone has a voice for the language |
-| Category tabs | Horizontal scroll at Grid, a two-column grid at List, a picker at Large; the active one carries the 3px `--red` bar |
-| Help sheet | Show me how to order · Order by menu code · Make the menu easier to read · Ask a crew member · Senior, PWD or pregnant? · Add someone without a phone |
-| Code keypad | Readout in the code-chip style, the menu's letters, a 3×4 digit grid; `s` and `+` appear only when a code needs them |
+| Category tabs | Horizontal scroll at Grid, a two-column grid at List, a picker at Large; the active one carries the 3px `--brand` bar |
+| Help sheet | Show me how to order · Make the menu easier to read · Ask a crew member · Senior, PWD or pregnant? · Add someone without a phone |
 | Ordering for | Shown above the tabs once a phone added someone without a phone: Me · Lola · … Every add follows it |
 | Cart | Showcase tray above line rows grouped by person, then People at this table |
-| Recommendation overlay | Bottom sheet, sharp top edge, three items maximum, dismissible |
-| Offer bar | Cream card docked above the bottom bar: a question, No thanks and a yes. Never blocks the menu |
+| Recommendation overlay | Bottom sheet, rounded top edge, three items maximum, dismissible |
+| Offer bar | `--brand-tint` card docked above the bottom bar: a question, No thanks and a yes. Never blocks the menu |
 | Crew strip | Under the header while a crew member is coming |
-| Order status | The stage illustration card (§1.4) above a vertical stepper, current step marked by the `--red` seal square |
+| Order status | The stage illustration card (§1.4) above a vertical stepper, current step marked in `--brand` |
 | Tap targets | 48px minimum, 60px with Bigger buttons |
 
-The customer surface is the one place cream may serve as a page background — a menu should feel like a menu. Working surfaces stay white.
+Working surfaces stay white; the customer page sits on `--surface` so the white dish cards read as a menu.
 
 **The recommendation overlay is the capstone element's visible face.** It appears only when two confusion signals fire concurrently (`ProjectOverview.md` §5.3), shows at most three items, always offers dismissal, and never blocks the menu beneath. An overlay that interrupts is a worse problem than the choice paralysis it was built to relieve.
 
@@ -797,7 +797,7 @@ Copy is design material. Generic microcopy will make a disciplined layout read a
 
 Before any screen is considered done:
 
-- [ ] No rounded corners anywhere except status badges
+- [ ] Every corner from a radius token — `--radius-xs`, `--radius-sm`, `--radius`, `--radius-pill`
 - [ ] No icon inside a container, tinted square, or circle
 - [ ] No shadow on a resting card, button, input, or table
 - [ ] No gradient, no glassmorphism, no neon
@@ -810,7 +810,7 @@ Before any screen is considered done:
 - [ ] KPI text right-aligned; watermark present, uncontained
 - [ ] Modal has no X; Esc and backdrop both work
 - [ ] Only the §14 effects; none plays on a plain page load, except the stage illustrations' idle loops
-- [ ] Brand red used as identity, never as a button fill
+- [ ] Yellow is a fill with ink text, never text or an icon on white
 - [ ] Every icon-only control has `aria-label`
 - [ ] Focus visible on every interactive element
 - [ ] No emoji, no exclamation marks
@@ -838,8 +838,8 @@ Visual inconsistency compounds: one rounded card, one contained icon, one 10px m
 
 ### 21.1 Known open items — raise these, do not guess
 
-1. **Logo asset.** No wordmark or logo file has been supplied. The navbar mark is described but not provided.
-2. **Menu photography.** Item images are referenced throughout with no source confirmed. Placeholder treatment is undefined.
+1. **Logo asset.** Supplied: `public/logos/ramyeonbar99-logo.png` (wordmark), `ramyeonbar99-emblem.png` (round badge, navbar and favicon), `ramyeonbar99-bowl.png` (photo placeholder).
+2. **Menu photography.** 30 photos cover 35 of the 45 dishes. The other 10 show the bowl placeholder until photos arrive.
 3. **Customer UI screens.** §16 sets direction only. Full screen-by-screen layouts are not yet designed and will be specified separately.
 4. **Chart inventory.** Which specific charts the admin dashboard shows is not defined.
 5. **Bisaya and Filipino string lengths.** Translations frequently run longer than English; button and label widths have not been tested against them.
@@ -860,19 +860,19 @@ Visual inconsistency compounds: one rounded card, one contained icon, one 10px m
 
 **Before writing a single component or stylesheet, reply to the author confirming the following. Then stop and wait for approval.**
 
-1. **Do you understand the design thesis** — Shaxian cream and red as *identity*, applied in small deliberate places, while every working surface stays white or near-white?
+1. **Do you understand the design thesis** — Ramyeonbar 99 yellow and ink as *identity*, applied in small deliberate places, while every working surface stays white or near-white?
 
-2. **Do you understand that `--radius` is zero everywhere**, and that the status badge pill is the **only** rounded element in the entire system?
+2. **Do you understand the four radius tokens** — controls `--radius-sm`, containers `--radius`, checkboxes `--radius-xs`, badges and dots `--radius-pill` — and that no other value exists?
 
-3. **Do you understand the two button classes** — labeled buttons carry semantic color **at rest**, icon-only table actions are neutral at rest and colorize **on hover** — and that brand red is **never** a button fill?
+3. **Do you understand the two button classes** — labeled buttons carry semantic color **at rest**, icon-only table actions are neutral at rest and colorize **on hover** — and that yellow is a fill with ink text, **never** text on white?
 
-4. **Do you understand the table specification** — no outer border, no vertical rules, cream header, zebra rows, right-aligned icon-only actions in invariant view→edit→delete order?
+4. **Do you understand the table specification** — no outer border, no vertical rules, `--surface` header, zebra rows, right-aligned icon-only actions in invariant view→edit→delete order?
 
 5. **Do you understand the KPI card** — right-aligned text, and a large low-opacity Lucide **watermark** cropped by the right edge, with **no container, no tint square, no small left-side icon**?
 
-6. **Do you understand modals** — cream header with the seal square, white body, white footer with right-aligned buttons, **no X**, and dismissal via footer button, Esc, and backdrop click?
+6. **Do you understand modals** — white header with the chopstick mark, white body, white footer with right-aligned buttons, **no X**, and dismissal via footer button, Esc, and backdrop click?
 
-7. **Do you understand the display settings** — three menu sizes, high contrast and bigger buttons as token overrides only, offers that never switch anything on their own, red restricted to headings and large type, and that parallel `.accessible-*` classes are forbidden?
+7. **Do you understand the display settings** — three menu sizes, high contrast and bigger buttons as token overrides only, offers that never switch anything on their own, yellow restricted to fills, and that parallel `.accessible-*` classes are forbidden?
 
 8. **Do you understand the motion budget** — hover, glow, and modal fade, and nothing else?
 

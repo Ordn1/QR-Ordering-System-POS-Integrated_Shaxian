@@ -23,13 +23,13 @@ DbSession = Annotated[AsyncSession, Depends(get_db)]
 
 async def get_current_staff(
     db: DbSession,
-    shaxian_session: Annotated[str | None, Cookie(alias=COOKIE_NAME)] = None,
+    staff_session: Annotated[str | None, Cookie(alias=COOKIE_NAME)] = None,
 ) -> StaffAccount:
-    if not shaxian_session:
+    if not staff_session:
         raise AuthenticationError("Your session has ended. Sign in to continue.")
 
     try:
-        payload = decode_access_token(shaxian_session)
+        payload = decode_access_token(staff_session)
     except jwt.PyJWTError as exc:
         raise AuthenticationError("Your session has ended. Sign in to continue.") from exc
 

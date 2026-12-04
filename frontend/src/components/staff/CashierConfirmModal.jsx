@@ -212,7 +212,7 @@ export default function CashierConfirmModal({ entry, showBarcodes = false, onSet
         <span>{t('staff.itemCount', { count: entry.item_count })}</span>
       </div>
 
-      <p className="eyebrow">{t('staff.keyIntoColumbia')}</p>
+      <p className="eyebrow">{t('staff.keyIntoRegister')}</p>
       <RegisterCodeList
         items={entry.items ?? []}
         isDiscounted={isDiscounted}

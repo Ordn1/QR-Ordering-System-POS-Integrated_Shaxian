@@ -232,7 +232,7 @@ export default function SplitBillPage() {
             </Button>
           ) : null}
         </div>
-        <p className="login-hint">{t('split.settleNote')}</p>
+        <p className="split-settle-note">{t('split.settleNote')}</p>
       </div>
 
       {editingName ? (

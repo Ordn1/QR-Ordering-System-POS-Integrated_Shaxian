@@ -26,7 +26,6 @@ import QueuePage from './pages/staff/QueuePage';
 import SignedInPage from './pages/staff/SignedInPage';
 import ProtectedRoute from './routes/ProtectedRoute';
 
-const DishesPage = lazy(() => import('./pages/dev/DishesPage'));
 const IllustrationsPage = lazy(() => import('./pages/dev/IllustrationsPage'));
 
 const ADMIN_LINKS = [
@@ -52,14 +51,6 @@ export default function App() {
       <div className="app-shell">
         <Routes>
           <Route path="/dev/atoms" element={<AtomsPage />} />
-          <Route
-            path="/dev/dishes"
-            element={
-              <Suspense fallback={null}>
-                <DishesPage />
-              </Suspense>
-            }
-          />
           <Route
             path="/dev/illustrations"
             element={

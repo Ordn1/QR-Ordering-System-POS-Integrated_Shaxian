@@ -1,8 +1,9 @@
-# Shaxian QR Table Ordering System
+# Ramyeonbar 99 QR Table Ordering System
 
 A QR-based table ordering system with dynamic accessibility modes and
 Apriori-based recommendations. BS Information Technology capstone project,
-deployed to a single quick-service restaurant in Davao City.
+built for Ramyeonbar 99, a 24-hour Korean street food and cafe in Matina,
+Davao City.
 
 The full system is specified in `tasks/`. The current build stage is governed
 by `tasks/Instructions.md`, which overrides the other documents on scope.
@@ -18,9 +19,9 @@ by `tasks/Instructions.md`, which overrides the other documents on scope.
 The database and role are created once, outside the application:
 
 ```sql
-CREATE DATABASE shaxian_ordering;
-CREATE USER shaxian_app WITH PASSWORD '<password>';
-GRANT ALL ON DATABASE shaxian_ordering TO shaxian_app;
+CREATE DATABASE ramyeonbar99_ordering;
+CREATE USER ramyeonbar99_app WITH PASSWORD '<password>';
+GRANT ALL ON DATABASE ramyeonbar99_ordering TO ramyeonbar99_app;
 ```
 
 Then copy the environment template and fill it in:
@@ -58,20 +59,23 @@ database are open, and checks the order-history CSV before dropping anything.
 
 ### What the seed contains
 
-- **The restaurant's real menu**: 60 dishes in 8 categories, with the code,
-  English and Chinese names and price from the shop's printed menu board, plus
-  Filipino and Bisaya names and descriptions. The board skips codes F5 and H2;
-  F4 Braised Beef Shank is seeded as sold out. Calories are left blank rather
-  than estimated. Source: `backend/seeds/menu.py`.
+- **The restaurant's real menu**: 45 dishes in 5 categories (Kimbap,
+  Tteokbokki and Snacks, Rice Meals, Boneless Chicken, Sides), with the English
+  name and price from the shop's printed menu, plus Korean (Hangul), Filipino
+  and Bisaya names and descriptions. Boneless chicken is two items per flavour,
+  Regular and Large. The menu prints no item codes, so none are seeded.
+  Calories are left blank rather than estimated. Source:
+  `backend/seeds/menu.py`.
 - **Order history**: if `backend/seeds/transactions.csv` (or
   `backend/transactions.csv`) exists, it is loaded from that file, and every
   dish it names must match a seeded English name. Otherwise the seed generates
   48 orders over the 16 days before you seed, from a fixed random seed.
   Generated orders are not real diners; they exist so the Apriori job has
   baskets to mine.
-- **Register codes**: each dish's `pos_code`, the code the cashier keys into
-  the Columbia POS, starts as its menu-board code (`A1`, `B2`). Admins can
-  change it in the menu editor. Customers never see it.
+- **Register codes**: each dish's optional `pos_code`, the key the cashier
+  types into the shop register, is seeded empty because the menu prints no
+  codes. Admins set it in the menu editor; until then the register slip shows
+  the dish name. Customers never see it.
 - **Apriori rules mined from that history** by the same job the admin
   dashboard runs (`python -m jobs.apriori`). None are typed in.
 - **No analytics events.** The dashboard's recommendation funnel fills only
@@ -158,7 +162,6 @@ the diner taps yes:
 
 The **Help** tab in the bottom bar collects everything:
 - the step-by-step guide;
-- **ordering by menu code** on a keypad (A, 3, s gives Steamed Dumpling);
 - text and buttons;
 - **asking a crew member**, which shows on the kitchen queue and the POS with
   an "On my way" button;
@@ -169,28 +172,29 @@ The dish sheet reads a dish aloud when the phone has a voice for the
 language. The admin dashboard's "Help offered by the menu" card counts every
 offer, answer, crew call and size change.
 
-Inter is self-hosted at `public/fonts/InterVariable.woff2` rather than loaded
-from a CDN, because the system must work with no internet connection. This
-build ships the `cv11` and `ss01` feature sets the type spec depends on;
-subset builds commonly strip them.
+Poppins is self-hosted in `public/fonts/` rather than loaded from a CDN,
+because the system must work with no internet connection. Korean dish names
+fall back to the device's Hangul font (Apple SD Gothic Neo, Noto Sans KR or
+Malgun Gothic).
 
 ## Alpha testing on the shop's Wi-Fi
 
 ### The counter: parallel POS
 
-The counter's Columbia POS prints the BIR receipt and cannot be written to, so
+The counter's register prints the BIR receipt and cannot be written to, so
 the system runs on a cashier tablet beside it and replaces the paper slips:
 
 - The **POS** page (`/staff/pos`) recalls a QR order by its queue number. The
-  slip lists each dish's register code and quantity first (`A1 × 2`), split into
-  Senior / PWD and Regular items, ready to key into Columbia POS.
+  slip lists each dish's register code (or its name, until a code is set) and
+  quantity, split into Senior / PWD and Regular items, ready to key into the
+  shop register.
 - **Show barcodes** adds a Code 128 barcode for each code, for a USB scanner on
-  Columbia POS. Reading a barcode off a screen needs an imager (CCD or 2D)
+  the register. Reading a barcode off a screen needs an imager (CCD or 2D)
   scanner; most laser scanners cannot.
 - **Settle** opens one dialog: check each Senior / PWD ID, choose Cash, GCash
   (the counter QR standee) or Card (the counter terminal), and confirm. One tap
   records the payment and the slip.
-- Kitchen tickets show the same codes: `[A1] Wonton × 2`.
+- Kitchen tickets show the dish and quantity: `Tteokbokki × 2`.
 
 ### Tables free themselves
 
@@ -217,7 +221,7 @@ backend on `127.0.0.1:8001`, so only Vite needs a certificate. Make one with
 mkcert -install
 cd frontend
 mkdir certs
-mkcert -cert-file certs/shaxian-lan.pem -key-file certs/shaxian-lan-key.pem localhost 127.0.0.1 <LAN-IP>
+mkcert -cert-file certs/rb99-lan.pem -key-file certs/rb99-lan-key.pem localhost 127.0.0.1 <LAN-IP>
 ```
 
 Vite serves HTTPS whenever those two files exist (`frontend/certs/` is
@@ -246,21 +250,17 @@ card and QR Ph.
 
 ## 3D dish showcase
 
-On the customer screens each dish is shown in 3D: menu cards tilt in relief,
-the item sheet spins a 3D model of the dish, and the cart is a serving tray.
-High contrast, reduced motion, phones without WebGL2 and phones that run
-slowly all keep the flat photos instead.
-
-**Dish models** are built in code — no files to download or license. The
-recipes live in `frontend/src/lib/dishes/recipes.js`, and `/dev/dishes` shows
-each model turning beside its photo. A menu item's "3D model recipe" field in
-the admin editor names its recipe (for example `wonton`). 25 of the 60 dishes
-have one (D2 and D2+ share `fried-bihon`); the rest show their photo in relief. Tick "Served hot" for dishes
+On the customer screens each dish photo is raised in relief: menu cards tilt
+with scroll and drag, the item sheet turns the dish, and the cart is a black
+serving tray. High contrast, reduced motion, phones without WebGL2 and phones
+that run slowly all keep the flat photos instead. Tick "Served hot" for dishes
 that should steam.
 
 **Photos** live in `frontend/public/menu/`, one per dish, named after the
-English name in snake_case (`braised_pork_with_rice_and_soup.webp`): transparent
-WebP, 1024 px wide.
+English name in snake_case without its size (`tteokbokki.webp`,
+`honey_butter_boneless_chicken.webp` for both Regular and Large): transparent
+WebP, 1024 px square. Dishes listed in `NO_PHOTO` in `backend/seeds/menu.py`
+show the bowl emblem until a photo is added.
 
 **Depth maps** drive the relief on the menu cards. After adding or replacing a
 photo in `frontend/public/menu/`, regenerate them:

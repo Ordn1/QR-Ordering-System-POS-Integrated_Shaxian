@@ -37,7 +37,7 @@
   background: var(--bg);
   color: var(--text);
   border: 1px solid var(--border-strong);
-  border-radius: var(--radius);
+  border-radius: var(--radius-sm);
   font-size: var(--font-base);
   transition:
     border-color var(--duration-hover) ease-out,
@@ -55,6 +55,49 @@
 .text-input::placeholder,
 .search-field::placeholder {
   color: var(--text-faint);
+}
+
+.text-input-wrap {
+  position: relative;
+}
+
+.text-input-wrap.has-icon .text-input {
+  padding-left: calc(var(--space-3) + var(--icon-md) + var(--space-2));
+}
+
+.text-input-wrap.has-reveal .text-input {
+  padding-right: calc(var(--h-input) + var(--space-1));
+}
+
+.text-input-icon {
+  position: absolute;
+  top: 50%;
+  left: var(--space-3);
+  color: var(--text-muted);
+  transform: translateY(-50%);
+  pointer-events: none;
+}
+
+.text-input-reveal {
+  position: absolute;
+  top: 50%;
+  right: var(--space-1);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--h-icon-btn);
+  height: var(--h-icon-btn);
+  border-radius: var(--radius-sm);
+  color: var(--text-muted);
+  transform: translateY(-50%);
+  transition:
+    background-color var(--duration-hover) ease-out,
+    color var(--duration-hover) ease-out;
+}
+
+.text-input-reveal:hover {
+  background: var(--surface-2);
+  color: var(--text);
 }
 
 .text-input:disabled,
@@ -103,7 +146,7 @@
   height: var(--control-box);
   margin: 0;
   border: 1px solid var(--border-strong);
-  border-radius: var(--radius);
+  border-radius: var(--radius-xs);
   background: var(--bg);
   display: grid;
   place-content: center;
@@ -122,14 +165,20 @@
   content: '';
   width: calc(var(--control-box) / 2 - 1px);
   height: calc(var(--control-box) / 2 - 1px);
+  border-radius: var(--radius-xs);
   background: var(--bg);
+}
+
+.radio-field input,
+.radio-field input:checked::after {
+  border-radius: var(--radius-pill);
 }
 
 .qty-stepper {
   display: inline-flex;
   align-items: center;
   border: 1px solid var(--border-strong);
-  border-radius: var(--radius);
+  border-radius: var(--radius-sm);
   overflow: hidden;
 }
 

@@ -44,7 +44,7 @@
 .tile-media {
   position: relative;
   aspect-ratio: 4 / 3;
-  background: var(--cream);
+  background: var(--surface-2);
   display: grid;
   place-items: center;
   overflow: hidden;
@@ -56,10 +56,6 @@
   object-fit: contain;
   padding: var(--space-2);
   mix-blend-mode: multiply;
-}
-
-.tile-media-empty {
-  color: var(--text-faint);
 }
 
 .tile-status {
@@ -105,12 +101,12 @@
 }
 
 .tile-icon {
-  color: var(--red);
+  color: var(--brand-strong);
 }
 
 .category-tile .tile-media {
   aspect-ratio: 16 / 9;
-  background: var(--cream);
+  background: var(--surface-2);
 }
 
 .tile-empty {
@@ -171,7 +167,7 @@
 
 .pagination-step:hover:not(:disabled),
 .pagination-page:hover {
-  background: var(--cream);
+  background: var(--brand-tint);
   border-color: var(--border-strong);
 }
 
@@ -181,7 +177,7 @@
   cursor: not-allowed;
 }
 
-/* Current page is marked by the brand rule, never by a filled red button. */
+/* Current page is marked by the brand rule under its number. */
 .pagination-page[aria-current='page'] {
   position: relative;
   color: var(--ink);
@@ -194,8 +190,8 @@
   left: 0;
   right: 0;
   bottom: 0;
-  height: var(--seal-bar);
-  background: var(--red);
+  height: var(--mark-bar);
+  background: var(--brand);
 }
 
 .pagination-gap {
@@ -218,7 +214,7 @@
   align-items: start;
   padding: var(--space-4) var(--space-5);
   margin-bottom: var(--space-5);
-  background: var(--cream);
+  background: var(--brand-tint);
   border: 1px solid var(--border-strong);
 }
 
@@ -308,7 +304,7 @@
 }
 
 .qr-open-link:hover {
-  background: var(--cream);
+  background: var(--brand-tint);
 }
 
 .table-row-actions {
@@ -328,7 +324,7 @@
   align-items: center;
   text-align: center;
   padding: var(--space-4);
-  background: var(--cream);
+  background: var(--bg);
   border: 1px solid var(--border-strong);
 }
 

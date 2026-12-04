@@ -27,7 +27,7 @@ const REACH = [
 ];
 
 function answeredKey(sessionId) {
-  return `shaxian.assist_answered.${sessionId}`;
+  return `rb99.assist_answered.${sessionId}`;
 }
 
 function readAnswered(sessionId) {

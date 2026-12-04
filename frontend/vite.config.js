@@ -9,8 +9,8 @@ const ROOT = fileURLToPath(new URL('.', import.meta.url));
 const BACKEND = '127.0.0.1:8001';
 
 function localHttps(env) {
-  const cert = resolve(ROOT, env.HTTPS_CERT_FILE || 'certs/shaxian-lan.pem');
-  const key = resolve(ROOT, env.HTTPS_KEY_FILE || 'certs/shaxian-lan-key.pem');
+  const cert = resolve(ROOT, env.HTTPS_CERT_FILE || 'certs/rb99-lan.pem');
+  const key = resolve(ROOT, env.HTTPS_KEY_FILE || 'certs/rb99-lan-key.pem');
   if (!existsSync(cert) || !existsSync(key)) {
     return undefined;
   }

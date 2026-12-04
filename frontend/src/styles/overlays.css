@@ -20,6 +20,7 @@
   max-height: 90vh;
   background: var(--bg);
   border-radius: var(--radius);
+  overflow: hidden;
   box-shadow: var(--shadow-modal);
   animation: modal-enter var(--duration-enter) ease-out;
 }
@@ -33,7 +34,7 @@
 .modal-sheet {
   width: 100%;
   max-width: var(--phone-max);
-  border-top: var(--rule-heavy) solid var(--border-strong);
+  border-radius: var(--radius) var(--radius) 0 0;
   animation: none;
 }
 
@@ -42,7 +43,7 @@
   align-items: center;
   justify-content: center;
   height: var(--space-5);
-  background: var(--cream);
+  background: var(--bg);
   cursor: grab;
   touch-action: none;
 }
@@ -51,6 +52,7 @@
   content: '';
   width: var(--space-6);
   height: var(--space-1);
+  border-radius: var(--radius-pill);
   background: var(--border-strong);
 }
 
@@ -72,7 +74,7 @@
   align-items: center;
   gap: var(--space-2);
   padding: var(--space-4) var(--space-5);
-  background: var(--cream);
+  background: var(--bg);
   border-bottom: 1px solid var(--border);
 }
 
@@ -183,7 +185,7 @@
   bottom: 0;
   background: var(--bg);
   border-top: 2px solid var(--border-strong);
-  border-radius: 0;
+  border-radius: var(--radius) var(--radius) 0 0;
   box-shadow: 0 -8px 40px rgba(0, 0, 0, 0.18);
   padding: var(--space-4) var(--space-5) var(--space-6);
   z-index: 150;

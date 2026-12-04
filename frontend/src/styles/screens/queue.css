@@ -13,7 +13,7 @@
   padding: var(--space-4) var(--space-5);
   background: var(--bg);
   border: 1px solid var(--border);
-  border-radius: 0;
+  border-radius: var(--radius);
   transition: box-shadow 0.15s;
 }
 
@@ -46,9 +46,9 @@
 /* ── Queue Hero Card ─────────────────────────────────────────────────────── */
 .queue-hero {
   padding: var(--space-6);
-  background: var(--cream);
+  background: var(--brand-tint);
   border: 1.5px solid var(--border-strong);
-  border-radius: 0;
+  border-radius: var(--radius);
   text-align: center;
   box-shadow: 0 4px 20px rgba(0, 0, 0, 0.06);
 }
@@ -68,7 +68,7 @@
   justify-content: center;
   width: 72px;
   height: 72px;
-  border-radius: 0;
+  border-radius: var(--radius);
   background: var(--border);
   color: var(--text-muted);
 }
@@ -107,10 +107,10 @@
 .queue-hero-late-badge {
   font-size: var(--font-xs);
   font-weight: var(--weight-heading);
-  background: #fef2f2;
-  color: #dc2626;
+  background: var(--danger-tint);
+  color: var(--danger);
   padding: 2px 8px;
-  border-radius: 99px;
+  border-radius: var(--radius-pill);
   letter-spacing: 0.02em;
   animation: pulse-subtle 1.4s ease-in-out infinite;
 }
@@ -125,7 +125,7 @@
   font-size: 80px;
   font-weight: var(--weight-display);
   line-height: 1;
-  color: var(--red);
+  color: var(--ink);
   letter-spacing: -0.03em;
   margin: var(--space-3) 0;
 }
@@ -148,7 +148,7 @@
   font-weight: var(--weight-emphasis);
   background: var(--bg);
   border: 1px solid var(--border);
-  border-radius: 0;
+  border-radius: var(--radius-sm);
   padding: 3px 10px;
   color: var(--text-muted);
 }
@@ -162,13 +162,13 @@
   padding: var(--space-3) var(--space-5);
   background: var(--bg);
   border: 1px solid var(--border);
-  border-radius: 0;
+  border-radius: var(--radius-sm);
   margin-bottom: var(--space-4);
 }
 
 .queue-hero-timer-block--late {
-  background: #fef2f2;
-  border-color: #fecaca;
+  background: var(--danger-tint);
+  border-color: var(--danger);
 }
 
 .queue-hero-timer-label-text {
@@ -190,7 +190,7 @@
 }
 
 .queue-hero-timer-block--late .queue-hero-timer {
-  color: #dc2626;
+  color: var(--danger);
 }
 
 /* Item list within hero */
@@ -202,7 +202,7 @@
   text-align: left;
   background: var(--bg);
   border: 1px solid var(--border);
-  border-radius: 0;
+  border-radius: var(--radius);
   padding: var(--space-3);
 }
 
@@ -220,7 +220,7 @@
 
 .queue-hero-item-qty {
   font-weight: var(--weight-display);
-  color: var(--red);
+  color: var(--ink);
   text-align: right;
 }
 
@@ -260,7 +260,7 @@
   width: 100%;
   height: var(--tap-target);
   font-size: var(--font-base);
-  border-radius: 0;
+  border-radius: var(--radius-sm);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -271,7 +271,7 @@
 .queue-panel {
   background: var(--bg);
   border: 1.5px solid var(--border);
-  border-radius: 0;
+  border-radius: var(--radius);
   overflow: hidden;
   box-shadow: 0 2px 10px rgba(0, 0, 0, 0.04);
 }
@@ -303,7 +303,7 @@
 
 .queue-tab:hover {
   color: var(--ink);
-  background: var(--cream);
+  background: var(--brand-tint);
 }
 
 .queue-tab[aria-selected='true'] {
@@ -319,8 +319,8 @@
   right: 0;
   bottom: -1px;
   height: 2px;
-  background: var(--red);
-  border-radius: 0;
+  background: var(--brand);
+  border-radius: var(--radius-pill);
 }
 
 .queue-tab-count {
@@ -330,7 +330,7 @@
   min-width: 22px;
   height: 22px;
   padding: 0 6px;
-  border-radius: 99px;
+  border-radius: var(--radius-pill);
   background: var(--border);
   font-size: var(--font-xs);
   font-weight: var(--weight-heading);
@@ -339,8 +339,8 @@
 }
 
 .queue-tab[aria-selected='true'] .queue-tab-count {
-  background: var(--red);
-  color: #fff;
+  background: var(--brand);
+  color: var(--ink);
 }
 
 /* ── Queue list rows ─────────────────────────────────────────────────────── */
@@ -369,20 +369,20 @@
 }
 
 .queue-row:hover {
-  background: var(--cream);
+  background: var(--brand-tint);
 }
 
 .queue-row-priority {
-  border-left-color: var(--red);
-  background: #fff8f8;
+  border-left-color: var(--brand);
+  background: var(--danger-tint);
 }
 
 .queue-row-priority:hover {
-  background: #fef2f2;
+  background: var(--danger-tint);
 }
 
 .queue-row-active {
-  background: var(--cream);
+  background: var(--brand-tint);
   border-left-color: var(--ink);
 }
 
@@ -390,7 +390,7 @@
   font-size: var(--font-md);
   font-weight: var(--weight-display);
   font-variant-numeric: tabular-nums;
-  color: var(--red);
+  color: var(--ink);
   min-width: 48px;
 }
 
@@ -426,13 +426,13 @@
   font-weight: var(--weight-emphasis);
   color: var(--text-muted);
   background: var(--border);
-  border-radius: 0;
+  border-radius: var(--radius-sm);
   padding: 2px 7px;
 }
 
 .queue-row-elapsed--late {
-  background: #fef2f2;
-  color: #dc2626;
+  background: var(--danger-tint);
+  color: var(--danger);
 }
 
 .queue-row-skips {
@@ -466,7 +466,7 @@
 .cash-queue {
   font-size: var(--font-xl);
   font-weight: var(--weight-display);
-  color: var(--red);
+  color: var(--ink);
   line-height: var(--leading-tight);
   text-align: center;
 }
@@ -514,7 +514,7 @@
   color: var(--amber-strong);
   background: var(--amber-tint);
   border: 1px solid var(--amber);
-  border-radius: 0;
+  border-radius: var(--radius-sm);
 }
 
 .queue-row-id-check {
@@ -527,7 +527,7 @@
   margin: var(--space-5) 0 0;
   padding: var(--space-4);
   border: 1px solid var(--amber);
-  border-radius: 0;
+  border-radius: var(--radius-sm);
   background: var(--amber-tint);
 }
 
@@ -587,12 +587,12 @@
   padding: var(--space-3) var(--space-4);
   background: var(--amber-tint);
   border: 1px solid var(--border);
-  box-shadow: inset var(--seal-bar) 0 0 var(--red);
+  box-shadow: inset var(--mark-bar) 0 0 var(--brand);
 }
 
 .assist-alert > svg {
   flex: none;
-  color: var(--red);
+  color: var(--brand-strong);
 }
 
 .assist-alert-text {
@@ -687,7 +687,7 @@
   justify-content: center;
   padding: var(--space-2) var(--space-3);
   border: 1px solid var(--border-strong);
-  background: var(--cream);
+  background: var(--brand-tint);
 }
 
 .tender-bills {

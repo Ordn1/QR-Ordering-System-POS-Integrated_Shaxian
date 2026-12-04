@@ -1,27 +1,13 @@
 import Sparkles from './Sparkles';
 import Steam from './Steam';
 
-const WONTON = 'M-9 2C-11-3-6-8-1-6C3-9 10-6 9 0C8 4 2 6-2 5C-6 6-8 4-9 2Z';
-const WONTONS = [
-  [72, 87, -10],
-  [104, 86, 14],
-  [90, 92, 4],
-];
 const SCALLIONS = [
   [62, 90],
-  [82, 85],
+  [80, 86],
   [96, 84],
-  [116, 91],
-  [120, 86],
-  [78, 93],
-];
-const SPECKLES = [
-  [60, 104],
-  [74, 114],
-  [92, 110],
-  [104, 119],
-  [118, 106],
-  [84, 121],
+  [120, 90],
+  [124, 86],
+  [74, 93],
 ];
 const PUFFS = [
   [74, 78, 0],
@@ -34,17 +20,17 @@ const STARS = [
   [190, 92, 0.6, 0.7],
 ];
 const CONFETTI = [
-  ['strip', 'red', -52, -30, 1, 0],
-  ['strip', 'gold', -30, -46, -1, 1],
-  ['dot', 'green', -8, -54, 1, 0],
+  ['strip', 'brand', -52, -30, 1, 0],
+  ['strip', 'ink', -30, -46, -1, 1],
+  ['dot', 'accent', -8, -54, 1, 0],
   ['strip', 'flame-core', 14, -50, -1, 2],
-  ['strip', 'red', 34, -42, 1, 1],
-  ['dot', 'gold', 46, -22, -1, 0],
+  ['strip', 'brand', 34, -42, 1, 1],
+  ['dot', 'ink', 46, -22, -1, 0],
   ['strip', 'green', 40, 4, 1, 2],
-  ['strip', 'red', -44, -8, 1, 2],
-  ['dot', 'gold', -20, -30, 1, 3],
+  ['strip', 'brand', -44, -8, 1, 2],
+  ['dot', 'accent', -20, -30, 1, 3],
   ['strip', 'flame-core', 24, -24, -1, 3],
-  ['strip', 'red-deep', 6, -36, 1, 4],
+  ['strip', 'ink', 6, -36, 1, 4],
   ['dot', 'green', -36, -38, -1, 4],
 ];
 const BADGE_AFTER_DROP = 4;
@@ -54,27 +40,23 @@ const CONFETTI_AFTER_BADGE = 2;
 function Bowl() {
   return (
     <>
-      <rect className="illo-speckle" x="78" y="122" width="28" height="7" rx="2.5" />
-      <ellipse className="illo-ceramic" cx="92" cy="88" rx="46" ry="9.5" />
+      <rect className="illo-gold-deep" x="78" y="122" width="28" height="7" rx="2.5" />
+      <path className="illo-line-gold-deep" strokeWidth="4" d="M40 92H48M136 92H144" />
+      <ellipse className="illo-gold" cx="92" cy="88" rx="46" ry="9.5" />
       <path className="illo-shade" d="M46 88A46 9.5 0 0 1 138 88A44 7 0 0 0 46 88Z" />
-      <ellipse className="illo-broth" cx="92" cy="90" rx="40" ry="7" />
-      <path className="illo-line-noodle" strokeWidth="2.4" d="M58 91C64 87 70 93 76 89S88 93 94 89 106 93 114 89" />
-      {WONTONS.map(([x, y, angle]) => (
-        <g key={x} transform={`translate(${x} ${y}) rotate(${angle})`}>
-          <path className="illo-wrapper" d={WONTON} />
-          <path className="illo-line-soy" strokeWidth="1" d="M-5 0C-2 2 2 2 5-1" />
-          <ellipse className="illo-shine" cx="-3" cy="-3.5" rx="2.5" ry="1.2" />
-        </g>
-      ))}
+      <ellipse className="illo-chili" cx="92" cy="90" rx="40" ry="7" />
+      <path className="illo-ink" d="M66 92L62 72L78 70L80 90Z" />
+      <path className="illo-line-noodle" strokeWidth="2.6" d="M56 91C62 86 68 94 74 89S86 94 92 89 104 94 112 89 122 92 128 90" />
+      <path className="illo-line-noodle" strokeWidth="2.6" d="M62 94C68 90 74 96 80 92S92 96 98 92 110 96 120 93" />
+      <ellipse className="illo-egg" cx="106" cy="86" rx="10" ry="5.5" />
+      <ellipse className="illo-yolk" cx="106.5" cy="86" rx="5" ry="3" />
+      <ellipse className="illo-shine" cx="103" cy="84" rx="2.5" ry="1.1" />
       {SCALLIONS.map(([x, y]) => (
         <circle key={`${x}-${y}`} className="illo-scallion" cx={x} cy={y} r="1.6" />
       ))}
-      <path className="illo-ceramic" d="M46 88A46 9.5 0 0 0 138 88C136 110 116 126 92 126C68 126 48 110 46 88Z" />
+      <path className="illo-gold" d="M46 88A46 9.5 0 0 0 138 88C136 110 116 126 92 126C68 126 48 110 46 88Z" />
       <path className="illo-shade" d="M138 88C136 110 116 126 92 126C109 122 124 110 127 94Z" />
       <path className="illo-line-gold-deep" strokeWidth="2.5" d="M48.5 93A43.5 9 0 0 0 135.5 93" />
-      {SPECKLES.map(([x, y]) => (
-        <circle key={`${x}-${y}`} className="illo-speckle" cx={x} cy={y} r="1.1" />
-      ))}
       <path className="illo-line-gloss" strokeWidth="3.5" d="M54 100C57 110 63 117 71 121" />
     </>
   );
@@ -86,13 +68,11 @@ export default function ServedBowl({ live, taps }) {
   return (
     <svg className="illo" viewBox="0 0 200 160">
       <ellipse className="illo-shadow" cx="98" cy="147" rx="84" ry="6" />
-      <ellipse className="illo-red-deep" cx="96" cy="137" rx="84" ry="13" />
-      <ellipse className="illo-red" cx="96" cy="134" rx="81" ry="11" />
+      <ellipse className="illo-ink" cx="96" cy="137" rx="84" ry="13" />
+      <ellipse className="illo-iron" cx="96" cy="134" rx="81" ry="11" />
       <path className="illo-line-gloss" strokeWidth="2" d="M24 132A78 9 0 0 1 112 123.2" />
-      <path className="illo-line-wood" strokeWidth="3.6" d="M128 141L182 114" />
-      <path className="illo-line-wood" strokeWidth="3.6" d="M136 144L188 118" />
-      <path className="illo-line-gold-deep" strokeWidth="3.8" d="M174 118L182 114" />
-      <path className="illo-line-gold-deep" strokeWidth="3.8" d="M180 122L188 118" />
+      <path className="illo-line-steel" strokeWidth="3" d="M128 141L188 114" />
+      <path className="illo-line-steel" strokeWidth="3" d="M136 144L194 118" />
       <ellipse className="illo-shade" cx="94" cy="131" rx="40" ry="6" />
       <g className={live ? 'illo-drop illo-base' : undefined}>
         <Bowl />

@@ -78,7 +78,6 @@ class EventType(str, Enum):
     ASSIST_DECLINED = "assist_declined"
     DISPLAY_CHANGED = "display_changed"
     CREW_CALLED = "crew_called"
-    CODE_ENTERED = "code_entered"
 
 
 class MenuSize(str, Enum):

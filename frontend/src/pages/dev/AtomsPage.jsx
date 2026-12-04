@@ -22,11 +22,12 @@ import { MENU_SIZES, useUiStore } from '../../store/uiStore';
 import { toast } from '../../store/toastStore';
 
 const BRAND_TOKENS = [
-  '--cream',
-  '--cream-deep',
-  '--red',
-  '--red-deep',
+  '--brand',
+  '--brand-hover',
+  '--brand-strong',
+  '--brand-tint',
   '--ink',
+  '--accent',
   '--bg',
   '--surface',
   '--surface-2',
@@ -78,16 +79,16 @@ const BADGE_GROUPS = [
 ];
 
 const ROWS = [
-  { id: 'MNU-0001', name: 'Wonton', category: 'Wontons and Dumplings', price: '120.00', status: 'available' },
-  { id: 'MNU-0030', name: 'Rice', category: 'Sides and Extras', price: '30.00', status: 'available' },
-  { id: 'MNU-0042', name: 'Braised Beef Shank', category: 'Sharing Plates', price: '360.00', status: 'sold out' },
+  { id: 'MNU-0009', name: 'Tteokbokki', category: 'Tteokbokki and Snacks', price: '110.00', status: 'available' },
+  { id: 'MNU-0036', name: 'Plain Rice', category: 'Sides', price: '30.00', status: 'available' },
+  { id: 'MNU-0027', name: 'Honey Butter Boneless Chicken (Regular)', category: 'Boneless Chicken', price: '250.00', status: 'sold out' },
 ];
 
 export default function AtomsPage() {
   const display = useUiStore((state) => state.display);
   const setDisplay = useUiStore((state) => state.setDisplay);
   const [quantity, setQuantity] = useState(2);
-  const [name, setName] = useState('Wonton');
+  const [name, setName] = useState('Tteokbokki');
   const [openModal, setOpenModal] = useState(null);
 
   const columns = [
@@ -156,7 +157,7 @@ export default function AtomsPage() {
 
         <section className="atoms-section">
           <h2 className="section-heading">
-            <span className="seal" aria-hidden="true" />
+            <span className="mark" aria-hidden="true" />
             Palette
           </h2>
           <div className="atoms-swatch-grid">
@@ -174,7 +175,7 @@ export default function AtomsPage() {
 
         <section className="atoms-section">
           <h2 className="section-heading">
-            <span className="seal" aria-hidden="true" />
+            <span className="mark" aria-hidden="true" />
             Typography
           </h2>
           {TYPE_TOKENS.map(([label, token, weight]) => (
@@ -189,7 +190,7 @@ export default function AtomsPage() {
 
         <section className="atoms-section">
           <h2 className="section-heading">
-            <span className="seal" aria-hidden="true" />
+            <span className="mark" aria-hidden="true" />
             Buttons
           </h2>
           <div className="row-4">
@@ -217,7 +218,7 @@ export default function AtomsPage() {
 
         <section className="atoms-section">
           <h2 className="section-heading">
-            <span className="seal" aria-hidden="true" />
+            <span className="mark" aria-hidden="true" />
             Badges
           </h2>
           <div className="stack-2">
@@ -238,7 +239,7 @@ export default function AtomsPage() {
 
         <section className="atoms-section">
           <h2 className="section-heading">
-            <span className="seal" aria-hidden="true" />
+            <span className="mark" aria-hidden="true" />
             KPI cards
           </h2>
           <div className="kpi-grid">
@@ -251,7 +252,7 @@ export default function AtomsPage() {
 
         <section className="atoms-section">
           <h2 className="section-heading">
-            <span className="seal" aria-hidden="true" />
+            <span className="mark" aria-hidden="true" />
             Tables
           </h2>
           <div className="stack-6">
@@ -277,7 +278,7 @@ export default function AtomsPage() {
 
         <section className="atoms-section">
           <h2 className="section-heading">
-            <span className="seal" aria-hidden="true" />
+            <span className="mark" aria-hidden="true" />
             Forms
           </h2>
           <div className="atoms-grid-two">
@@ -345,7 +346,7 @@ export default function AtomsPage() {
 
         <section className="atoms-section">
           <h2 className="section-heading">
-            <span className="seal" aria-hidden="true" />
+            <span className="mark" aria-hidden="true" />
             Modals
           </h2>
           <div className="row-4">

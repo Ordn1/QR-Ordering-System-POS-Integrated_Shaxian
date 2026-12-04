@@ -37,10 +37,6 @@ class MenuItem(Base):
         sa.CheckConstraint("price >= 0", name="chk_menu_items_price_non_negative"),
         sa.CheckConstraint("calories >= 0", name="chk_menu_items_calories_non_negative"),
         sa.CheckConstraint(
-            "menu_code ~ '^[A-Z][0-9]{1,2}[a-z+]?$'", name="chk_menu_items_menu_code_format"
-        ),
-        sa.UniqueConstraint("menu_code", name="uq_menu_items_menu_code"),
-        sa.CheckConstraint(
             "pos_code ~ '^[A-Za-z0-9+-]{1,10}$'", name="chk_menu_items_pos_code_format"
         ),
         sa.UniqueConstraint("pos_code", name="uq_menu_items_pos_code"),
@@ -56,12 +52,11 @@ class MenuItem(Base):
         sa.ForeignKey("categories.cat_id", ondelete="RESTRICT"),
         nullable=False,
     )
-    menu_code: Mapped[str | None] = mapped_column(sa.String(4))
     pos_code: Mapped[str | None] = mapped_column(sa.String(10))
     name_en: Mapped[str] = mapped_column(sa.String(60), nullable=False)
     name_fil: Mapped[str] = mapped_column(sa.String(60), nullable=False)
     name_bis: Mapped[str] = mapped_column(sa.String(60), nullable=False)
-    name_zh: Mapped[str | None] = mapped_column(sa.String(30))
+    name_ko: Mapped[str | None] = mapped_column(sa.String(30))
     description_en: Mapped[str | None] = mapped_column(sa.String(160))
     description_fil: Mapped[str | None] = mapped_column(sa.String(160))
     description_bis: Mapped[str | None] = mapped_column(sa.String(160))
@@ -70,7 +65,6 @@ class MenuItem(Base):
     allergens: Mapped[str | None] = mapped_column(sa.String(120))
     dietary_flags: Mapped[str | None] = mapped_column(sa.String(60))
     image_filename: Mapped[str | None] = mapped_column(sa.String(80))
-    model_filename: Mapped[str | None] = mapped_column(sa.String(80))
     is_available: Mapped[bool] = mapped_column(
         sa.Boolean,
         nullable=False,

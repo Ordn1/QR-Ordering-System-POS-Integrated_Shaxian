@@ -1,7 +1,7 @@
-# Shaxian QR Table Ordering System — Master Technical Reference
+# Ramyeonbar 99 QR Table Ordering System — Master Technical Reference
 
 > **Authoritative System Reference for AI Agents & Developers**  
-> This document provides an exhaustive, definitive, and self-contained specification of the entire Shaxian QR Table Ordering System codebase, architecture, database schema, mathematical algorithms, security model, UI design system, APIs, and operational workflows.  
+> This document provides an exhaustive, definitive, and self-contained specification of the entire Ramyeonbar 99 QR Table Ordering System codebase, architecture, database schema, mathematical algorithms, security model, UI design system, APIs, and operational workflows.  
 > **Target Audience:** Any AI model or software engineer tasked with understanding, maintaining, debugging, or extending this project without having to scan and ingest every individual file across the repository.
 
 ---
@@ -10,7 +10,7 @@
 
 - **Project Title:** A QR-Based Table Ordering System Integrating Dynamic Accessibility Modes and Apriori-Based Recommendations
 - **Academic Context:** Bachelor of Science in Information Technology (BSIT) Capstone Project, Davao City, Philippines.
-- **Deployment Target:** Deployed to a single partner quick-service restaurant (QSR): *Shaxian Snacks (沙县小吃)* at Sta. Ana Avenue corner Suazo St., Davao City (`SXN-STAANA-01`).
+- **Deployment Target:** Deployed to a single partner quick-service restaurant (QSR): *Ramyeonbar 99*, a 24-hour Korean street food and cafe at Unit 103, MCPOD 1 Building, MacArthur Highway, Matina, Davao City (`RB99-MATINA-01`).
 - **Core Architecture:** Local-first, client-server web application. Diners sit at physical tables, scan unique table-mounted QR codes using their personal smartphones, and complete menu browsing, accessibility customization, ordering, and payment from their browser without downloading a native mobile app or creating an account.
 - **Key Hardware & Network Paradigm:** Operates completely on the restaurant's private local area network (LAN/Wi-Fi) hosted on a single on-premise workstation. Diners require **zero cellular data or external internet connectivity** for the core browsing, ordering, and kitchen dispatch flows. Internet access is only required if routing through an external online payment aggregator (e.g., PayMongo sandbox); if the internet uplink drops, the system gracefully degrades to counter cashier settlement.
 
@@ -74,7 +74,7 @@ The system serves exactly four access tiers with distinct privileges:
 | **Internationalization**| react-i18next | i18next 23+, react-i18next 14+ | Full trilingual runtime translation: English (`en`), Filipino (`fil`), Bisaya (`bis`). |
 | **Icons & Charts** | Lucide React / Recharts | Lucide 0.395+, Recharts 2.12+ | Restrained icon set, custom-themed monochromatic and semantic SVG charts. |
 | **Styling & Design** | Vanilla CSS | Custom Design System (`src/styles/`) | Pure CSS custom properties (tokens), 3-layer architecture, zero CSS-in-JS overhead, no Tailwind. |
-| **Typography** | Inter Variable | Self-hosted (`public/fonts/`) | Offline font hosting with `cv11` and `ss01` OpenType features for a refined macOS-grade look. |
+| **Typography** | Poppins | Self-hosted (`public/fonts/`) | Offline font hosting; Korean names fall back to the device's Hangul font. |
 | **Security & Auth** | bcrypt / PyJWT | bcrypt 4.1+, PyJWT 2.8+ | 12-round bcrypt hashing, stateless JWT in `httpOnly`, `SameSite=Strict` session cookies. |
 
 ---
@@ -102,7 +102,7 @@ Routers (HTTP/WS endpoints)
 
 ## 6. Comprehensive Database Architecture (14 Tables)
 
-The database schema (`shaxian_ordering`) consists of **14 tables** and **11 native PostgreSQL ENUM types**. Every table belongs to one of two structural primary key classes:
+The database schema (`ramyeonbar99_ordering`) consists of **14 tables** and **11 native PostgreSQL ENUM types**. Every table belongs to one of two structural primary key classes:
 
 ### 6.1 The Two Primary Key Conventions
 
@@ -184,14 +184,14 @@ Menu category classification tabs in display order across three languages.
 Full menu product catalog with multi-lingual descriptions, pricing, and dietary disclosures.
 - `item_id` (`VARCHAR(8)`, PK, Default: `seq_menu_items`, Check: `^MNU-[0-9]{4}$`)
 - `cat_id` (`VARCHAR(8)`, NOT NULL, FK $\to$ `categories.cat_id` ON DELETE RESTRICT)
-- `pos_code` (`VARCHAR(10)`, NULL, UNIQUE, Check: `^[A-Za-z0-9+-]{1,10}$`): The code the cashier keys into the Columbia POS register (e.g., `A1`, `B2`), seeded from the menu board code. Staff-facing only: the public menu API never returns it.
+- `pos_code` (`VARCHAR(10)`, NULL, UNIQUE, Check: `^[A-Za-z0-9+-]{1,10}$`): The key the cashier types into the shop register. Seeded empty because the printed menu has no codes; the register slip shows the dish name until one is set. Staff-facing only: the public menu API never returns it.
 - `name_en` (`VARCHAR(60)`, NOT NULL), `name_fil` (`VARCHAR(60)`, NOT NULL), `name_bis` (`VARCHAR(60)`, NOT NULL)
 - `description_en` (`VARCHAR(160)`, NULL), `description_fil` (`VARCHAR(160)`, NULL), `description_bis` (`VARCHAR(160)`, NULL)
 - `price` (`NUMERIC(8,2)`, NOT NULL, Check: `price >= 0`): Base Philippine Peso price.
 - `calories` (`SMALLINT`, NULL, Check: `calories >= 0`)
 - `allergens` (`VARCHAR(120)`, NULL): Comma-separated allergen list (e.g., `"Soy, Peanuts"`).
 - `dietary_flags` (`VARCHAR(60)`, NULL): Comma-separated flags (e.g., `"Halal, Vegetarian"`).
-- `image_filename` (`VARCHAR(80)`, NULL): Relative image file name (e.g., `"wonton-soup.webp"`).
+- `image_filename` (`VARCHAR(80)`, NULL): Relative image file name (e.g., `"tteokbokki.webp"`). NULL shows the bowl placeholder.
 - `is_available` (`BOOLEAN`, NOT NULL, Default: `TRUE`): Live counter 86 / stock toggle.
 - `is_featured` (`BOOLEAN`, NOT NULL, Default: `FALSE`)
 - `created_at` (`TIMESTAMPTZ`, NOT NULL, Default: `now()`)
@@ -526,7 +526,7 @@ The system uses native FastAPI WebSockets instead of client HTTP polling:
 - **Customer Endpoint:** `/ws/orders/{session_id}?device={device_token}`  
   Authenticates via UUID `device_token` belonging to that table session. Disconnects with code 4401/4403 if invalid.
 - **Kitchen / Staff Endpoint:** `/ws/kitchen`  
-  Authenticates via `shaxian_session` HTTP cookie containing valid staff JWT. Disconnects if cookie missing or role unauthorized.
+  Authenticates via `rb99_session` HTTP cookie containing valid staff JWT. Disconnects if cookie missing or role unauthorized.
 - **`ConnectionManager` (`websocket/manager.py`):** Maintains in-memory thread-safe sets of active WebSocket connections partitioned by table session ID and kitchen channel.
 
 ---
@@ -535,7 +535,7 @@ The system uses native FastAPI WebSockets instead of client HTTP polling:
 
 To satisfy integration objective 1.3.2.5 without access to the proprietary schema of the partner restaurant's counter terminal, the system includes an **authenticated HTTP POS Bridge with a Simulated Counter Register**:
 
-**Parallel (side-by-side) mode.** The counter's BIR-accredited Columbia POS cannot be written to, so the system runs on a cashier tablet beside it and replaces the paper order slips. The tablet's register slip leads with each dish's `pos_code` and quantity in large type (`A1 × 2`), so the cashier keys the order into Columbia POS, which prints the official BIR receipt. The slip says on its face that it is not an official receipt. An optional **Show barcodes** switch on the POS page adds a Code 128 barcode for each code, for a USB scanner on the Columbia POS.
+**Parallel (side-by-side) mode.** The counter's BIR-accredited register cannot be written to, so the system runs on a cashier tablet beside it and replaces the paper order slips. The tablet's register slip leads with each dish's `pos_code` (or its name, until a code is set) and quantity in large type, so the cashier keys the order into the shop register, which prints the official BIR receipt. The slip says on its face that it is not an official receipt. An optional **Show barcodes** switch on the POS page adds a Code 128 barcode for each code, for a USB scanner on the shop register.
 
 **One-tap settlement.** `POST /api/v1/queue/{txn_id}/payment` takes the tender (`cash`, `gcash`, `card`), the cash handed over, and every pending Senior / PWD ID check (`discount_eligible`, plus optional last four digits, cardholder and issuing LGU) in one request. It checks the cash against the amount the ID checks will leave owing before writing anything, then records the checks, marks the payment paid, transmits the slip, and frees the table once the session is settled.
 
@@ -543,7 +543,7 @@ To satisfy integration objective 1.3.2.5 without access to the proprietary schem
    When staff collects cash payment (`POST /api/v1/queue/{txn_id}/payment`), the backend automatically serializes the settled order and transmits it over the local network to `POS_ENDPOINT`.
 2. **Payload & Wire Precision:**
    - Currency values cross the wire formatted as fixed-point strings (`"100.00"`), never floating-point numbers.
-   - Payload includes store code (`SXN-STAANA-01`), terminal code (`REG-01`), table number, queue number, item breakdowns with each dish's `pos_code`, and tax breakdowns.
+   - Payload includes store code (`RB99-MATINA-01`), terminal code (`REG-01`), table number, queue number, item breakdowns with each dish's `pos_code`, and tax breakdowns.
    - A `slip` block groups the lines into a **Senior / PWD** section (VAT-exempt base, 20% statutory discount, discounted subtotal) and a **Regular** section (VAT-able sales, VAT, subtotal), each code merged once and sorted in menu-board order (A2 before A10). It is priced by the same `price_order()` that wrote the transaction, so the two sections always add up to `totals.net`.
 3. **Idempotency Guarantee:**
    - Every transmission calculates an `idempotency_key` via SHA-256 of the payload content:
@@ -598,7 +598,7 @@ When navigating off-site to PayMongo and redirecting back:
 1. **The SPA Lifecycle Problem:** A full-page browser navigation wipes React and Zustand in-memory state. If the returning request creates a new session device without an identifier, `device_count` falsely increments (e.g., displaying *"3 phones ordering together"* when only 1 physical phone exists) and forces `group_mode = True`.
 2. **The Multi-Layered Preservation Mechanism:**
    - **URL Token Embedding:** `payment.py` embeds the current device's UUID token directly into the PayMongo return query string: `&device={device_token}`.
-   - **URL Query Extraction:** `sessionStore.js` (`recall()`) inspects `window.location.search` for `?device=`. If found, it immediately recovers and persists the identity to `localStorage` (`shaxian.device`).
+   - **URL Query Extraction:** `sessionStore.js` (`recall()`) inspects `window.location.search` for `?device=`. If found, it immediately recovers and persists the identity to `localStorage` (`rb99.device`).
    - **Case-Insensitive Reconciliation:** `recall()` normalizes `qr_token` comparisons with `.toLowerCase()` to guard against case variations across redirects.
    - **Backend Device Lookup:** `open_session()` in `backend/app/services/session.py` matches the recovered `device_token` against existing `SessionDevice` records, reusing the existing device without creating phantom entries.
 
@@ -638,12 +638,12 @@ The system enforces input sanitization across three defensive layers:
 - **Length Synchronization:** Client `maxlength` attributes match database column widths exactly (e.g., category name = 40, item name = 60, description = 160, username = 30, full name = 80). Typing past the limit is blocked at the keyboard.
 
 ### 11.2 Authentication & Authorization
-- **Staff Sessions:** Stored in an HTTP-only, `SameSite=Strict` cookie named `shaxian_session`. Protected from JavaScript XSS theft.
+- **Staff Sessions:** Stored in an HTTP-only, `SameSite=Strict` cookie named `rb99_session`. Protected from JavaScript XSS theft.
 - **Customer Authentication:** Customers carry no passwords. The table QR code issues a high-entropy `device_token` (UUIDv4) stored in browser `localStorage`. Every customer API request sends this via the `X-Device-Token` HTTP header. Service guards verify the token belongs to that table's active session.
 - **Server-Side Pricing Boundary:** The checkout payload sends *only* `item_id` and `quantity`. The client is **never allowed to submit prices, discounts, or subtotals**. The server prices every line from `menu_items` at checkout time.
 
 ### 11.3 Toast Notification System (`Security.md` §4)
-- **Geometry:** Sharp rectangle (`--radius: 0`), no borders, centered bold text, floating with `--shadow-raised`.
+- **Geometry:** `--radius` corners, no borders, centered bold text, floating with `--shadow-raised`.
 - **Auto-Dismiss Rules:**
   - Success toasts: Green tint (`#E8F3EE`), dismiss after 3 seconds.
   - Info toasts: Blue tint (`#E9EFF6`), dismiss after 4 seconds.
@@ -656,55 +656,44 @@ The system enforces input sanitization across three defensive layers:
 ## 12. UI/UX Design System, Typography & Accessibility
 
 ### 12.1 Visual Thesis & Color Tokens
-The aesthetic reflects a Chinese street-food house: aged paper, seal-stamp red, and ink-brush black.
+The aesthetic follows Ramyeonbar 99's storefront: an amber-yellow sign, a black fascia, white walls. Modern and minimal: yellow and ink identify the system, every working surface stays white.
 
 ```css
 :root {
   /* Brand Identity */
-  --cream:        #F7F2E8;   /* Aged paper background for headers & customer menu */
-  --cream-deep:   #EFE7D6;   /* Inset panels on cream */
-  --red:          #B32821;   /* Seal-stamp red: Brand identity, seal squares, markers */
-  --red-deep:     #8A1D18;   /* Pressed brand state, chart accent */
-  --ink:          #1A1A1A;   /* Primary body text & PRIMARY ACTION BUTTONS */
+  --brand:        #F5A50A;   /* Emblem amber-yellow: primary fills, active bars, counts. Never text on white */
+  --brand-hover:  #E39400;   /* Hover and pressed brand fills */
+  --brand-strong: #B87500;   /* Brand icons and chart series on white */
+  --brand-text:   #8A5A00;   /* Rare brand-colored text on white */
+  --brand-tint:   #FFF6E0;   /* Notes, offers, selected rows, photo placeholder */
+  --ink:          #0B1020;   /* Logo near-black: text, navbar, text on yellow */
+  --accent:       #E8114B;   /* Emblem chopstick red: required dot, confetti */
 
   /* Surfaces */
-  --bg:           #FFFFFF;   /* Clean white working surfaces */
-  --surface:      #FAFAFA;   /* Zebra rows, cards */
-  --surface-2:    #F4F5F6;   /* Disabled fills, table borders */
-  --border:       #E5E7EB;   /* Hairlines */
-  --border-strong:#D1D5DB;   /* Form inputs */
+  --bg:           #FFFFFF;
+  --surface:      #FAFAFA;
+  --surface-2:    #F4F5F6;
+  --border:       #E5E7EB;
+  --border-strong:#D1D5DB;
 
   /* Semantic Actions */
   --green:        #1E7B4D;   /* Add / Create */
   --amber:        #B57614;   /* Edit / Update */
-  --danger:       #9B1C1C;   /* Delete / Destructive actions (cooler than brand red) */
+  --danger:       #9B1C1C;   /* Delete / Destructive actions */
   --blue:         #1D4E89;   /* Inspect / View */
 }
 ```
 
-> **The Red Button Ban:** `--red` is **NEVER** used as a button background color. Primary action buttons are solid ink-black (`--ink`). This prevents brand red from clashing with destructive action red (`--danger`).
+> **Yellow is a fill.** `--brand` measures about 2:1 on white, so it never carries text there. Every yellow fill carries `--ink` text (about 9:1).
 
 ### 12.2 Geometric Restraint & The Anti-Slop Rules (`UIDesign.md` §19)
-- **Zero Border Radius (`--radius: 0`):** Every card, button, modal, text input, and data table in the system has completely square, sharp corners.
-- **The One Exception:** Status badges (`Badge.jsx`) are the **only rounded pills** in the entire design system. This deliberate contrast makes status chips instantly scannable.
-- **Zero Resting Shadows:** Cards, inputs, and tables have no drop shadows. Only floating overlays (modals, dropdown menus, toasts) earn a shadow (`--shadow-raised`).
-- **The Signature Seal Square:** A 6×6px solid red square appears in exactly four locations:
-  1. Under the active navigation bar link (as a 3px red bar).
-  2. Before major section headings.
-  3. In modal header titles.
-  4. Marking the active step in order status steppers.
+- **Soft corners:** controls `--radius-sm` (8px), containers `--radius` (12px), checkboxes `--radius-xs` (4px), badges and dots `--radius-pill`. No other value.
+- **Zero Resting Shadows:** Cards, inputs, and tables have no drop shadows. Only floating overlays (modals, dropdown menus, toasts) earn a shadow.
+- **The Chopstick Mark:** a 4×16px `--brand` bar before section, card and modal titles; a 3px `--brand` bar under the active navbar link and category tab; the required-field marker is a 6px `--accent` dot.
 
-### 12.3 Typography & macOS-Grade Rendering
-- Single font family: **Inter Variable** (`InterVariable.woff2`), self-hosted locally for offline execution.
-- Configured with OpenType stylistic features for a clean, SF Pro-like rendering:
-  ```css
-  html {
-    -webkit-font-smoothing: antialiased;
-    -moz-osx-font-smoothing: grayscale;
-    font-feature-settings: 'cv11', 'ss01';
-  }
-  ```
-  (`cv11` provides single-storey `a`, `ss01` provides straight-tailed `l`).
+### 12.3 Typography
+- Single font family: **Poppins**, self-hosted locally for offline execution.
+- Korean dish names fall back to Apple SD Gothic Neo, Noto Sans KR or Malgun Gothic.
 
 ### 12.4 Dynamic Accessibility-Adaptive Mode
 Activated automatically when a customer declares **Senior, PWD, or Pregnant** status, or toggled on the `/dev/atoms` catalog:
@@ -728,7 +717,7 @@ Full localization across English (`en`), Filipino (`fil`), and Bisaya (`bis`):
 ### 13.1 Authentication & Staff (`/api/v1/auth`)
 | Method | Path | Auth Required | Description | Request Body | Response |
 |---|---|---|---|---|---|
-| `POST` | `/api/v1/auth/login` | None | Authenticate staff credentials | `{ username, password }` | `StaffRead` + sets `shaxian_session` cookie |
+| `POST` | `/api/v1/auth/login` | None | Authenticate staff credentials | `{ username, password }` | `StaffRead` + sets `rb99_session` cookie |
 | `POST` | `/api/v1/auth/logout` | Staff Cookie | Terminate staff session | None | HTTP 204 (clears cookie) |
 | `GET` | `/api/v1/auth/me` | CurrentStaff | Inspect current authenticated staff | None | `StaffRead` |
 
@@ -897,7 +886,7 @@ QR-Ordering-System-POS-Integrated_Shaxian/
 │   └── seeds/                        # Database Seeding Framework
 │       ├── analytics.py              # Historical confusion events seeder
 │       ├── history.py                # Historical transactions & orders seeder
-│       ├── menu.py                   # Real Shaxian menu items & categories seeder
+│       ├── menu.py                   # Ramyeonbar 99 menu items & categories seeder
 │       ├── rules.py                  # Initial Apriori association rules seeder
 │       ├── run.py                    # Master seed execution runner
 │       ├── staff.py                  # Demo staff & admin accounts seeder
@@ -956,7 +945,7 @@ QR-Ordering-System-POS-Integrated_Shaxian/
 │       │   │   ├── IconButton.jsx    # Accessible icon action button (view, edit, delete)
 │       │   │   ├── KpiCard.jsx       # Analytics KPI card with metric watermark
 │       │   │   ├── Modal.jsx         # Accessible modal dialog (no X, Esc/backdrop dismiss)
-│       │   │   ├── Navbar.jsx        # Navigation bar with red seal-square active bar
+│       │   │   ├── Navbar.jsx        # Ink navigation bar with yellow active bar
 │       │   │   ├── Pagination.jsx    # Table page controls
 │       │   │   ├── QtyStepper.jsx    # Quantity stepper (- [qty] +)
 │       │   │   ├── SelectField.jsx   # Standardized form dropdown select
@@ -1048,9 +1037,9 @@ QR-Ordering-System-POS-Integrated_Shaxian/
 ### 16.1 Initial Environment Setup
 ```bash
 # 1. PostgreSQL Database & User Initialization (Execute in psql)
-CREATE DATABASE shaxian_ordering;
-CREATE USER shaxian_app WITH PASSWORD 'your_password_here';
-GRANT ALL ON DATABASE shaxian_ordering TO shaxian_app;
+CREATE DATABASE ramyeonbar99_ordering;
+CREATE USER ramyeonbar99_app WITH PASSWORD 'your_password_here';
+GRANT ALL ON DATABASE ramyeonbar99_ordering TO ramyeonbar99_app;
 
 # 2. Environment Configuration
 cp .env.example .env
@@ -1138,6 +1127,6 @@ Any engineer or AI agent working on this codebase must adhere strictly to these 
 4. ❌ **NEVER Use Floating Point for Money:** Never use Python `float` or PostgreSQL `FLOAT`/`REAL` for currency. Always use `decimal.Decimal` and `NUMERIC(p,s)` with `ROUND_HALF_UP` per-line rounding.
 5. ❌ **NEVER Use Naive Senior Discount Math:** Never calculate senior discount as `gross * 0.80`. VAT must be stripped first (`gross / 1.12`), and the 20% discount taken against the VAT-exempt base.
 6. ❌ **NEVER Move the Queue Starvation Counter to Priority Orders:** The column `priority_skips_used` belongs strictly to the *standard order being skipped*, defending standard diners against starvation.
-7. ❌ **NEVER Use Brand Red as Button Backgrounds:** Brand red (`#B32821`) is reserved for brand identity marks, active indicators, and headings. Primary action buttons are solid ink black (`#1A1A1A`).
-8. ❌ **NEVER Add Rounded Corners or Box Shadows to Cards:** The design system is flat, sharp-cornered (`--radius: 0`), and borderless. Status badges are the only rounded pills on screen.
+7. ❌ **NEVER Put Yellow Text on White:** Brand yellow (`#F5A50A`) is a fill with ink text. Brand-colored icons use `--brand-strong`; brand text uses `--brand-text`.
+8. ❌ **NEVER Invent a Radius or Rest a Shadow on a Card:** Corners come only from the four radius tokens; cards are flat with one hairline.
 9. ❌ **NEVER Use Hardcoded Mock Arrays in Frontend Components:** All data rendered on screen must originate from PostgreSQL via authenticated REST/WebSocket endpoints. No fake demo JSON files.

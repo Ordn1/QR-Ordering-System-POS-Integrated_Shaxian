@@ -1,10 +1,8 @@
 import { useFrame } from '@react-three/fiber';
 import { useRef } from 'react';
 
-import { hasRecipe } from '../../lib/dishes/build';
 import { menuDepthUrl, menuImageUrl } from '../../lib/menuImage';
 import { damp, easeOut } from '../../lib/showcase';
-import RecipeDish from './RecipeDish';
 import ReliefSprite from './ReliefSprite';
 
 const DROP_HEIGHT = 0.9;
@@ -13,12 +11,10 @@ const LIFT_HEIGHT = 0.7;
 const LIFT_SECONDS = 0.4;
 const STACK_MAX = 3;
 const STACK_STEP = [0.06, 0.04, -0.12];
-const SOLID_SPAN = 2;
 
 export default function TrayDish({ dish, slot, size, quantity = 1, leaving = false, onGone }) {
   const group = useRef(null);
   const timing = useRef({ born: null, left: null, gone: false });
-  const solid = hasRecipe(dish.model_filename);
   const copies = Math.min(quantity, STACK_MAX);
 
   useFrame((state, delta) => {
@@ -51,22 +47,13 @@ export default function TrayDish({ dish, slot, size, quantity = 1, leaving = fal
       {Array.from({ length: copies }, (_, index) => (
         <group
           key={index}
-          position={STACK_STEP.map((step) => step * index * (solid ? size : 1))}
+          position={STACK_STEP.map((step) => step * index)}
         >
-          {solid ? (
-            <RecipeDish
-              recipe={dish.model_filename}
-              detail="low"
-              shadow={index === 0}
-              scale={size / SOLID_SPAN}
-            />
-          ) : (
-            <ReliefSprite
-              image={menuImageUrl(dish.image_filename)}
-              depth={menuDepthUrl(dish.image_filename)}
-              size={size}
-            />
-          )}
+          <ReliefSprite
+            image={menuImageUrl(dish.image_filename)}
+            depth={menuDepthUrl(dish.image_filename)}
+            size={size}
+          />
         </group>
       ))}
     </group>

@@ -2,7 +2,7 @@ import { create } from 'zustand';
 
 import { prefersReducedMotion } from '../lib/motion';
 
-const VIEW_KEY = 'shaxian.adminView';
+const VIEW_KEY = 'rb99.adminView';
 
 function recallView() {
   const saved = localStorage.getItem(VIEW_KEY);

@@ -8,12 +8,11 @@ import TextInput from '../shared/TextInput';
 
 const BLANK = {
   cat_id: '',
-  menu_code: '',
   pos_code: '',
   name_en: '',
   name_fil: '',
   name_bis: '',
-  name_zh: '',
+  name_ko: '',
   description_en: '',
   description_fil: '',
   description_bis: '',
@@ -22,7 +21,6 @@ const BLANK = {
   allergens: '',
   dietary_flags: '',
   image_filename: '',
-  model_filename: '',
   is_available: true,
   is_featured: false,
   is_hot: false,
@@ -33,12 +31,11 @@ function toPayload(form) {
 
   return {
     cat_id: form.cat_id,
-    menu_code: form.menu_code.trim(),
     pos_code: optional(form.pos_code),
     name_en: form.name_en.trim(),
     name_fil: form.name_fil.trim(),
     name_bis: form.name_bis.trim(),
-    name_zh: optional(form.name_zh),
+    name_ko: optional(form.name_ko),
     description_en: optional(form.description_en),
     description_fil: optional(form.description_fil),
     description_bis: optional(form.description_bis),
@@ -47,7 +44,6 @@ function toPayload(form) {
     allergens: optional(form.allergens),
     dietary_flags: optional(form.dietary_flags),
     image_filename: optional(form.image_filename),
-    model_filename: optional(form.model_filename),
     is_available: form.is_available,
     is_featured: form.is_featured,
     is_hot: form.is_hot,
@@ -71,17 +67,6 @@ export default function MenuItemModal({ item, categories, onCancel, onSubmit }) 
 
   const set = (key) => (event) =>
     setForm((current) => ({ ...current, [key]: event.target.value }));
-
-  const setCode = (event) =>
-    setForm((current) => {
-      const menuCode = event.target.value.replace(/^[a-z]/, (letter) => letter.toUpperCase());
-      const mirrored = current.pos_code === '' || current.pos_code === current.menu_code;
-      return {
-        ...current,
-        menu_code: menuCode,
-        pos_code: mirrored ? menuCode : current.pos_code,
-      };
-    });
 
   const toggle = (key) => (event) =>
     setForm((current) => ({ ...current, [key]: event.target.checked }));
@@ -115,20 +100,10 @@ export default function MenuItemModal({ item, categories, onCancel, onSubmit }) 
       }
     >
       <h3 className="section-heading">
-        <span className="seal" aria-hidden="true" />
+        <span className="mark" aria-hidden="true" />
         {t('admin.sectionNames')}
       </h3>
       <div className="form-grid">
-        <TextInput
-          label={t('admin.fieldCode')}
-          required
-          inputClass="menucode"
-          maxLength={4}
-          value={form.menu_code}
-          error={fieldErrors.menu_code}
-          onChange={setCode}
-          hint="A1, A3s, D2+"
-        />
         <TextInput
           label={t('admin.fieldPosCode')}
           inputClass="poscode"
@@ -136,17 +111,17 @@ export default function MenuItemModal({ item, categories, onCancel, onSubmit }) 
           value={form.pos_code}
           error={fieldErrors.pos_code}
           onChange={set('pos_code')}
-          hint={form.menu_code || 'A1'}
+          hint="RB-12"
         />
         <TextInput
-          label={t('admin.fieldNameZh')}
-          inputClass="hanzi"
+          label={t('admin.fieldNameKo')}
+          inputClass="hangul"
           maxLength={30}
-          lang="zh-Hans"
-          value={form.name_zh}
-          error={fieldErrors.name_zh}
-          onChange={set('name_zh')}
-          hint="扁食"
+          lang="ko"
+          value={form.name_ko}
+          error={fieldErrors.name_ko}
+          onChange={set('name_ko')}
+          hint="떡볶이"
         />
         <TextInput
           label={t('admin.fieldNameEn')}
@@ -189,7 +164,7 @@ export default function MenuItemModal({ item, categories, onCancel, onSubmit }) 
       </div>
 
       <h3 className="section-heading">
-        <span className="seal" aria-hidden="true" />
+        <span className="mark" aria-hidden="true" />
         {t('admin.sectionPricing')}
       </h3>
       <div className="form-grid">
@@ -236,21 +211,12 @@ export default function MenuItemModal({ item, categories, onCancel, onSubmit }) 
           value={form.image_filename}
           error={fieldErrors.image_filename}
           onChange={set('image_filename')}
-          hint="wonton.webp"
-        />
-        <TextInput
-          label={t('admin.fieldModel')}
-          inputClass="freetext"
-          maxLength={80}
-          value={form.model_filename}
-          error={fieldErrors.model_filename}
-          onChange={set('model_filename')}
-          hint="wonton"
+          hint="tteokbokki.webp"
         />
       </div>
 
       <h3 className="section-heading">
-        <span className="seal" aria-hidden="true" />
+        <span className="mark" aria-hidden="true" />
         {t('admin.sectionDescription')}
       </h3>
       <div className="form-grid">
@@ -279,7 +245,7 @@ export default function MenuItemModal({ item, categories, onCancel, onSubmit }) 
       </div>
 
       <h3 className="section-heading">
-        <span className="seal" aria-hidden="true" />
+        <span className="mark" aria-hidden="true" />
         {t('admin.sectionAvailability')}
       </h3>
       <div className="stack-4">

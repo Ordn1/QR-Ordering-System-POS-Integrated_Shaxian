@@ -1,4 +1,4 @@
-import { Box, Image as ImageIcon, UtensilsCrossed, Volume2 } from 'lucide-react';
+import { Box, Image as ImageIcon, Volume2 } from 'lucide-react';
 import { motion } from 'motion/react';
 import { Suspense, lazy, useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -12,10 +12,10 @@ import { useCartStore } from '../../store/cartStore';
 import { useSessionStore } from '../../store/sessionStore';
 import { onVoicesChanged, speak, stopSpeaking, voiceFor } from '../../lib/speech';
 import Badge from '../shared/Badge';
-import MenuCode from '../shared/MenuCode';
 import Button from '../shared/Button';
 import Modal from '../shared/Modal';
 import QtyStepper from '../shared/QtyStepper';
+import DishPlaceholder from '../shared/DishPlaceholder';
 
 const DishStage = lazy(() => import('./DishStage'));
 
@@ -91,14 +91,13 @@ export default function ItemDetailSheet({ item, name, description, onAdd, onClos
         {src ? (
           <motion.img ref={photo} src={src} alt="" layout transition={MOVE} />
         ) : (
-          <UtensilsCrossed className="menu-item-photo-empty" size={32} strokeWidth={1.5} />
+          <DishPlaceholder />
         )}
         {showcase && settled ? (
           <Suspense fallback={null}>
             <DishStage
               image={src}
               depth={menuDepthUrl(item.image_filename)}
-              recipe={item.model_filename}
               steam={item.is_hot}
               onReady={markReady}
             />
@@ -115,16 +114,15 @@ export default function ItemDetailSheet({ item, name, description, onAdd, onClos
             {view === 'solid' ? <ImageIcon size={18} strokeWidth={1.75} /> : <Box size={18} strokeWidth={1.75} />}
           </button>
         ) : null}
-        <MenuCode code={item.menu_code} overlay />
       </motion.div>
 
       <div className="item-detail-header-row">
         <h3 className="item-detail-title">{name}</h3>
         <p className="item-detail-price numeric">{peso(item.price)}</p>
       </div>
-      {item.name_zh ? (
-        <p className="dish-name-zh item-detail-name-zh" lang="zh-Hans">
-          {item.name_zh}
+      {item.name_ko ? (
+        <p className="dish-name-ko item-detail-name-ko" lang="ko">
+          {item.name_ko}
         </p>
       ) : null}
 

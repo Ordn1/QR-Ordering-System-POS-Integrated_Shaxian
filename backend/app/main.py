@@ -30,7 +30,7 @@ from app.services import apriori as apriori_service
 from app.services import session as session_service
 from app.websocket import events
 
-logger = logging.getLogger("shaxian")
+logger = logging.getLogger("ramyeonbar99")
 MANILA = ZoneInfo("Asia/Manila")
 
 
@@ -87,7 +87,7 @@ async def lifespan(_: FastAPI) -> AsyncIterator[None]:
                 pass
 
 
-app = FastAPI(title="Shaxian QR Table Ordering", lifespan=lifespan)
+app = FastAPI(title="Ramyeonbar 99 QR Table Ordering", lifespan=lifespan)
 
 app.add_middleware(
     CORSMiddleware,

@@ -31,20 +31,21 @@
 }
 
 :root {
-  --cream: #F7F2E8;
-  --cream-deep: #EFE7D6;
-  --red: #B32821;
-  /* Sampled from the logo artwork so the wordmark matches the mark beside it. */
-  --red-logo: #C20101;
-  --red-deep: #8A1D18;
-  --ink: #1A1A1A;
-  --beige-deep: #6E5B3E;
-  --brick-opacity: 0.1;
+  --brand: #F5A50A;
+  --brand-hover: #E39400;
+  --brand-strong: #B87500;
+  --brand-text: #8A5A00;
+  --brand-tint: #FFF6E0;
+  --ink: #0B1020;
+  --ink-soft: #C9CCD6;
+  --ink-raised: #1C2236;
+  --accent: #E8114B;
+  --scrim: rgba(11, 16, 32, 0.82);
 
   --bg: #FFFFFF;
   --surface: #FAFAFA;
   --surface-2: #F4F5F6;
-  --text: #1A1A1A;
+  --text: #0B1020;
   --text-muted: #626977;
   --text-faint: #9CA3AF;
   --border: #E5E7EB;
@@ -83,52 +84,24 @@
   --status-violet-tint: #EFEAF6;
   --status-orange-tint: #FCF0E4;
 
-  --chart-1: #B32821;
-  --chart-2: #8A1D18;
-  --chart-3: #1A1A1A;
-  --chart-4: #6B7280;
-  --chart-5: #B57614;
+  --chart-1: #0B1020;
+  --chart-2: #E8114B;
+  --chart-3: #6B7280;
+  --chart-4: #1D4E89;
+  --chart-5: #B87500;
   --chart-6: #1E7B4D;
 
-  --dish-ceramic: #E2C27E;
-  --dish-speckle: #A8741F;
-  --dish-ink: #2B2118;
-  --dish-porcelain: #F4F1EC;
   --dish-steel: #C9CDD2;
   --dish-clay: #7A4A2C;
-  --dish-slate: #2F2A27;
-  --dish-redware: #A3311F;
-  --dish-broth: #D9D58A;
-  --dish-broth-dark: #6A3B1A;
-  --dish-chili-oil: #86341A;
-  --dish-wrapper: #EFE2C4;
-  --dish-pork: #C4A6A0;
-  --dish-bun: #F7F2E8;
-  --dish-fried: #C98A33;
   --dish-noodle: #E7C26A;
   --dish-soy-noodle: #B98A4E;
-  --dish-bihon: #CFB07C;
   --dish-leaf: #3F7F2A;
-  --dish-stem: #D9EBC0;
   --dish-scallion: #3E8A2E;
-  --dish-fat: #F2D9B8;
   --dish-meat: #A3452A;
-  --dish-glaze: #7A2E14;
-  --dish-beef: #5B3A25;
-  --dish-roast: #A85A22;
-  --dish-bone: #F2E9D8;
-  --dish-egg-shell: #6E4424;
   --dish-egg-white: #F5EEDD;
   --dish-yolk: #E3A23A;
-  --dish-rice: #EEE8DA;
-  --dish-lemon: #F3D34A;
   --dish-chili: #C0261B;
   --dish-carrot: #E07A2E;
-  --dish-cabbage: #E3ECC6;
-  --dish-peanut: #B8762F;
-  --dish-cordyceps: #E68A2B;
-  --dish-mustard: #3F4A22;
-  --dish-feet: #E8893F;
 
   --illo-gold: #D9A63C;
   --illo-gold-deep: #A8741F;
@@ -176,13 +149,15 @@
   --space-7: 48px;
   --space-8: 64px;
 
-  --radius: 0;
+  --radius-xs: 4px;
+  --radius-sm: 8px;
+  --radius: 12px;
   --radius-pill: 999px;
 
   --shadow-none: none;
   --shadow-raised: 0 1px 2px rgba(0, 0, 0, 0.04), 0 2px 8px rgba(0, 0, 0, 0.04);
   --shadow-modal: 0 8px 32px rgba(0, 0, 0, 0.12);
-  --glow-focus: 0 0 0 3px rgba(179, 40, 33, 0.14);
+  --glow-focus: 0 0 0 2px var(--bg), 0 0 0 4px var(--ink);
   --glow-hover: 0 0 0 3px rgba(0, 0, 0, 0.05);
 
   --tap-target: 44px;
@@ -195,8 +170,9 @@
   --h-row-compact: 36px;
   --h-navbar: 56px;
   --bottom-bar-h: calc(var(--tap-target) + var(--space-4));
-  --seal: 6px;
-  --seal-bar: 3px;
+  --mark: 6px;
+  --mark-bar: 3px;
+  --mark-line: 16px;
   --badge-pad-x: 10px;
   --control-box: 18px;
   --spinner: 14px;
@@ -217,7 +193,7 @@
   --duration-enter: 150ms;
   --duration-exit: 120ms;
   --duration-press: 80ms;
-  --duration-seal: 180ms;
+  --duration-punch: 180ms;
   --duration-move: 240ms;
   --duration-stamp: 320ms;
   --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
@@ -261,7 +237,7 @@ body {
   margin: 0;
   background: var(--bg);
   color: var(--text);
-  font-family: 'Poppins', system-ui, -apple-system, sans-serif;
+  font-family: 'Poppins', 'Apple SD Gothic Neo', 'Noto Sans KR', 'Malgun Gothic', system-ui, -apple-system, sans-serif;
   font-size: var(--font-base);
   font-weight: var(--weight-body);
   line-height: var(--leading-base);
@@ -282,10 +258,9 @@ dd {
 h1 {
   font-size: var(--font-xl);
   font-weight: var(--weight-display);
-  letter-spacing: 0.04em;
+  letter-spacing: var(--track-xl);
   line-height: var(--leading-tight);
-  text-transform: uppercase;
-  color: var(--beige-deep);
+  color: var(--ink);
 }
 
 h2 {
@@ -352,11 +327,21 @@ table {
   color: var(--text-muted);
 }
 
-.seal {
+.mark {
   display: block;
-  width: var(--seal);
-  height: var(--seal);
-  background: var(--red);
+  width: var(--space-1);
+  height: var(--mark-line);
+  border-radius: var(--radius-pill);
+  background: var(--brand);
+  flex: none;
+}
+
+.mark-dot {
+  display: block;
+  width: var(--mark);
+  height: var(--mark);
+  border-radius: var(--radius-pill);
+  background: var(--accent);
   flex: none;
 }
 

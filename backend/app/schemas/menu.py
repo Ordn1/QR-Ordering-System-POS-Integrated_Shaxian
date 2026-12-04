@@ -4,8 +4,7 @@ from pydantic import BaseModel, ConfigDict
 
 from app.schemas.fields import (
     ALPHANUMERIC,
-    HANZI,
-    MENU_CODE,
+    HANGUL,
     POS_CODE,
     Price,
     SmallNonNegative,
@@ -15,14 +14,12 @@ from app.schemas.fields import (
 
 CategoryName = sized(40, ALPHANUMERIC)
 ItemName = sized(60, ALPHANUMERIC)
-MenuCode = sized(4, MENU_CODE)
 PosCode = sized(10, POS_CODE)
-ChineseName = sized(30, HANZI)
+KoreanName = sized(30, HANGUL)
 Description = freetext(160)
 Allergens = freetext(120)
 DietaryFlags = freetext(60)
 ImageFilename = freetext(80)
-ModelFilename = freetext(80)
 
 
 class CategoryWrite(BaseModel):
@@ -50,12 +47,11 @@ class MenuItemAvailabilityWrite(BaseModel):
 
 class MenuItemWrite(BaseModel):
     cat_id: str
-    menu_code: MenuCode
     pos_code: PosCode | None
     name_en: ItemName
     name_fil: ItemName
     name_bis: ItemName
-    name_zh: ChineseName | None = None
+    name_ko: KoreanName | None = None
     description_en: Description | None = None
     description_fil: Description | None = None
     description_bis: Description | None = None
@@ -64,7 +60,6 @@ class MenuItemWrite(BaseModel):
     allergens: Allergens | None = None
     dietary_flags: DietaryFlags | None = None
     image_filename: ImageFilename | None = None
-    model_filename: ModelFilename | None = None
     is_available: bool = True
     is_featured: bool = False
     is_hot: bool = False
@@ -75,11 +70,10 @@ class MenuItemRead(BaseModel):
 
     item_id: str
     cat_id: str
-    menu_code: str | None
     name_en: str
     name_fil: str
     name_bis: str
-    name_zh: str | None
+    name_ko: str | None
     description_en: str | None
     description_fil: str | None
     description_bis: str | None
@@ -88,7 +82,6 @@ class MenuItemRead(BaseModel):
     allergens: str | None
     dietary_flags: str | None
     image_filename: str | None
-    model_filename: str | None
     is_available: bool
     is_featured: bool
     is_hot: bool

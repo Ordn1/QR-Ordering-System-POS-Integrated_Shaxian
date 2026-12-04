@@ -1,4 +1,4 @@
-import { Plus, UtensilsCrossed } from 'lucide-react';
+import { Plus } from 'lucide-react';
 import { motion } from 'motion/react';
 import { Suspense, lazy, useCallback, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -10,7 +10,7 @@ import { menuDepthUrl, menuImageUrl } from '../../lib/menuImage';
 import { MOVE } from '../../lib/motion';
 import { useUiStore } from '../../store/uiStore';
 import Badge from '../shared/Badge';
-import MenuCode from '../shared/MenuCode';
+import DishPlaceholder from '../shared/DishPlaceholder';
 
 const DishView = lazy(() => import('./DishView'));
 
@@ -52,7 +52,7 @@ export default function MenuItemCard({
           {src ? (
             <motion.img ref={photo} src={src} alt="" loading="lazy" layout transition={MOVE} />
           ) : (
-            <UtensilsCrossed className="menu-card-photo-empty" size={28} strokeWidth={1.5} />
+            <DishPlaceholder />
           )}
           {showcase ? (
             <Suspense fallback={null}>
@@ -66,7 +66,6 @@ export default function MenuItemCard({
               />
             </Suspense>
           ) : null}
-          <MenuCode code={item.menu_code} overlay />
         </motion.div>
         <div className="menu-card-body">
           <div className="menu-card-heading">
@@ -75,9 +74,9 @@ export default function MenuItemCard({
               {peso(item.price)}
             </span>
           </div>
-          {item.name_zh ? (
-            <p className="dish-name-zh" lang="zh-Hans">
-              {item.name_zh}
+          {item.name_ko ? (
+            <p className="dish-name-ko" lang="ko">
+              {item.name_ko}
             </p>
           ) : null}
           {description ? <p className="menu-card-desc">{description}</p> : null}

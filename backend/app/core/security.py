@@ -6,7 +6,7 @@ import jwt
 from app.config import settings
 
 ALGORITHM = "HS256"
-COOKIE_NAME = "shaxian_session"
+COOKIE_NAME = "rb99_session"
 BCRYPT_MAX_BYTES = 72
 
 

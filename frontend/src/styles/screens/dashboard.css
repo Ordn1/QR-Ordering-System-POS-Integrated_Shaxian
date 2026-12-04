@@ -10,7 +10,7 @@
 .dashboard-hero-number {
   font-size: 3rem;
   font-weight: var(--weight-display);
-  color: var(--red);
+  color: var(--ink);
   line-height: 1;
   margin-bottom: var(--space-1);
   letter-spacing: -0.02em;
@@ -52,13 +52,13 @@
   background: var(--bg);
   border: 1px solid var(--border-strong);
   box-shadow: 0 4px 16px rgba(0,0,0,0.12);
-  border-radius: 0;
+  border-radius: var(--radius);
   overflow: hidden;
 }
 
 .chart-tooltip-head {
   padding: var(--space-2) var(--space-3);
-  background: var(--cream);
+  background: var(--bg);
   border-bottom: 1px solid var(--border);
   font-size: var(--font-xs);
   font-weight: var(--weight-heading);
@@ -92,9 +92,9 @@
   margin-bottom: var(--space-5);
   font-size: var(--font-sm);
   color: var(--text-muted);
-  background: var(--cream);
+  background: var(--brand-tint);
   border: 1px solid var(--border);
-  border-radius: 0;
+  border-radius: var(--radius);
   padding: var(--space-3) var(--space-4);
 }
 
@@ -112,8 +112,8 @@
   padding: var(--space-4) var(--space-5);
   background: var(--bg);
   border: 1.5px solid var(--border);
-  border-left: 4px solid var(--red);
-  border-radius: 0;
+  border-left: 4px solid var(--brand);
+  border-radius: var(--radius);
   box-shadow: 0 2px 10px rgba(0,0,0,0.04);
 }
 
@@ -143,7 +143,7 @@
 
 .pos-payload-error {
   margin-top: var(--space-3);
-  color: var(--red-deep);
+  color: var(--ink);
   font-size: var(--font-sm);
 }
 
@@ -154,7 +154,7 @@
   padding: var(--space-5);
   background: var(--surface);
   border: 1.5px solid var(--border-strong);
-  border-radius: 0;
+  border-radius: var(--radius);
   text-align: center;
   box-shadow: 0 4px 16px rgba(0,0,0,0.06);
 }
@@ -162,7 +162,7 @@
 .register-store {
   font-size: var(--font-md);
   font-weight: var(--weight-display);
-  color: var(--red-logo);
+  color: var(--ink);
 }
 
 .register-branch {
@@ -234,7 +234,7 @@
   font-size: var(--font-xs);
   font-weight: var(--weight-emphasis);
   letter-spacing: var(--track-xs);
-  color: var(--red-deep);
+  color: var(--ink);
   text-transform: uppercase;
 }
 

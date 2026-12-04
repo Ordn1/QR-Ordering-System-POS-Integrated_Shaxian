@@ -1,6 +1,6 @@
 # Data Dictionary — QR-Based Table Ordering System
 
-Introspected directly from the running PostgreSQL database (`shaxian_ordering`).
+Introspected directly from the running PostgreSQL database (`ramyeonbar99_ordering`).
 Every type, size, constraint and default below is what the schema actually enforces.
 
 **Fifteen tables.** Table numbering continues the paper's sequence from Table 9.
@@ -61,7 +61,7 @@ Check constraints:
 
 ## Table 12. Menu_items
 
-Every orderable item: its code from the printed menu board (A1, A3s, D2+), the register code the cashier keys into the Columbia POS (pos_code, staff-facing only), English, Filipino and Bisaya names plus the Chinese name, price, photo, and the nutrition and allergen disclosures required by the Menu Information Module.
+Every orderable item: the optional register code the cashier keys into the shop register (pos_code, staff-facing only), English, Filipino and Bisaya names plus the Korean name, price, photo, and the nutrition and allergen disclosures required by the Menu Information Module.
 
 | Field Name | Data Type | Null | Default | Constraint |
 |---|---|---|---|---|
@@ -81,16 +81,13 @@ Every orderable item: its code from the printed menu board (A1, A3s, D2+), the r
 | `is_available` | BOOLEAN | No | true | — |
 | `is_featured` | BOOLEAN | No | false | — |
 | `created_at` | TIMESTAMPTZ | No | now() | — |
-| `model_filename` | VARCHAR(80) | Yes | — | — |
 | `is_hot` | BOOLEAN | No | false | — |
-| `menu_code` | VARCHAR(4) | Yes | — | UNIQUE |
-| `name_zh` | VARCHAR(30) | Yes | — | — |
+| `name_ko` | VARCHAR(30) | Yes | — | — |
 | `pos_code` | VARCHAR(10) | Yes | — | UNIQUE |
 
 Check constraints:
 
 - `CHECK (((item_id)::text ~ '^MNU-[0-9]{4}$'::text))`
-- `CHECK (((menu_code)::text ~ '^[A-Z][0-9]{1,2}[a-z+]?$'::text))`
 - `CHECK (((pos_code)::text ~ '^[A-Za-z0-9+-]{1,10}$'::text))`
 - `CHECK ((calories >= 0))`
 - `CHECK ((price >= (0)::numeric))`
@@ -265,7 +262,7 @@ Every interaction event from the React client. Primary source for the confusion-
 |---|---|---|---|---|
 | `event_id` | BIGINT | No | — | PK |
 | `session_id` | BIGINT | No | — | FK → sessions |
-| `event_type` | ENUM (dwell_timeout / back_navigation / cart_abandon / category_revisit / recommendation_shown / recommendation_accepted / recommendation_dismissed / zoom_detected / missed_tap / assist_offered / assist_accepted / assist_declined / display_changed / crew_called / code_entered) | No | — | — |
+| `event_type` | ENUM (dwell_timeout / back_navigation / cart_abandon / category_revisit / recommendation_shown / recommendation_accepted / recommendation_dismissed / zoom_detected / missed_tap / assist_offered / assist_accepted / assist_declined / display_changed / crew_called) | No | — | — |
 | `screen_id` | VARCHAR(40) | Yes | — | — |
 | `occurred_at` | TIMESTAMPTZ | No | now() | — |
 | `metadata` | JSONB | Yes | — | — |
@@ -335,7 +332,7 @@ All status columns are PostgreSQL enum types, not free-text VARCHAR.
 | Type | Values |
 |---|---|
 | `assistance_reason_enum` | asked / offered |
-| `event_type_enum` | dwell_timeout / back_navigation / cart_abandon / category_revisit / recommendation_shown / recommendation_accepted / recommendation_dismissed / zoom_detected / missed_tap / assist_offered / assist_accepted / assist_declined / display_changed / crew_called / code_entered |
+| `event_type_enum` | dwell_timeout / back_navigation / cart_abandon / category_revisit / recommendation_shown / recommendation_accepted / recommendation_dismissed / zoom_detected / missed_tap / assist_offered / assist_accepted / assist_declined / display_changed / crew_called |
 | `language_enum` | en / fil / bis |
 | `menu_size_enum` | grid / list / large |
 | `occupancy_status_enum` | vacant / occupied / reserved |

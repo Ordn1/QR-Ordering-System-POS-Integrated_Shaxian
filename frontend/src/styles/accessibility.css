@@ -116,22 +116,6 @@
   color: var(--text);
 }
 
-[data-contrast='high'] .bottom-bar-count {
-  background: var(--red-deep);
-}
-
-[data-contrast='high'] .menu-category-tab[aria-selected='true'],
-[data-contrast='high'] .checkout-item-qty,
-[data-contrast='high'] .bottom-bar-item.active {
-  color: var(--red-deep);
-}
-
-[data-contrast='high'] .menu-category-tab-bar,
-[data-contrast='high'] .menu-card-add,
-[data-contrast='high'] .menu-code {
-  background: var(--red-deep);
-}
-
 [data-contrast='high'] .lang-toggle-sep {
   color: var(--text);
 }

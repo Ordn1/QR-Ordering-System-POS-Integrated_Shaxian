@@ -35,7 +35,7 @@ export function useConfusionSignals({
 }) {
   const [suggestions, setSuggestions] = useState(null);
   const escalateRef = useRef(onEscalate);
-  const dismissedKey = sessionId ? `shaxian.rec_dismissed.${sessionId}` : null;
+  const dismissedKey = sessionId ? `rb99.rec_dismissed.${sessionId}` : null;
 
   useEffect(() => {
     escalateRef.current = onEscalate;

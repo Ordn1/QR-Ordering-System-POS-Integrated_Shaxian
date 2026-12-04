@@ -15,7 +15,7 @@
   gap: var(--space-2);
   height: var(--h-btn);
   padding: 0 var(--space-4);
-  border-radius: var(--radius);
+  border-radius: var(--radius-sm);
   font-size: var(--font-btn);
   font-weight: var(--weight-heading);
   line-height: 1;
@@ -57,12 +57,12 @@
 }
 
 .primary-btn {
-  background: var(--ink);
-  color: var(--bg);
+  background: var(--brand);
+  color: var(--ink);
 }
 
 .primary-btn:hover:not(:disabled) {
-  background: var(--ink-hover);
+  background: var(--brand-hover);
 }
 
 .secondary-btn {
@@ -75,16 +75,28 @@
   background: var(--surface);
 }
 
-.ghost-btn,
-.lang-btn {
+.ghost-btn {
   background: transparent;
   color: var(--text-muted);
 }
 
-.ghost-btn:hover:not(:disabled),
-.lang-btn:hover:not(:disabled) {
+.ghost-btn:hover:not(:disabled) {
   background: var(--surface);
   color: var(--text);
+}
+
+.lang-btn {
+  background: transparent;
+  color: var(--ink-soft);
+}
+
+.lang-btn:hover:not(:disabled) {
+  background: var(--ink-raised);
+  color: var(--bg);
+}
+
+.lang-btn[aria-pressed='true'] {
+  color: var(--brand);
 }
 
 .wide-create-btn {
@@ -125,14 +137,14 @@
 
 .add-to-cart-btn,
 .checkout-btn {
-  background: var(--ink);
-  color: var(--bg);
+  background: var(--brand);
+  color: var(--ink);
   min-height: var(--tap-target);
 }
 
 .add-to-cart-btn:hover:not(:disabled),
 .checkout-btn:hover:not(:disabled) {
-  background: var(--ink-hover);
+  background: var(--brand-hover);
 }
 
 .checkout-btn {
@@ -142,22 +154,40 @@
 .navbar-btn {
   position: relative;
   height: var(--h-navbar);
-  padding: 0 var(--space-4);
+  padding: 0 var(--space-3);
   background: transparent;
-  color: var(--text);
+  color: var(--ink-soft);
   font-size: var(--font-base);
   font-weight: var(--weight-display);
   text-decoration: none;
-  border-radius: var(--radius);
+  border-radius: var(--radius-sm);
 }
 
 .navbar-btn:hover {
-  background: var(--cream-deep);
-  color: var(--ink);
+  background: var(--ink-raised);
+  color: var(--bg);
 }
 
 .navbar-btn[aria-current='page'] {
-  color: var(--ink);
+  color: var(--bg);
+}
+
+.navbar-icon-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--h-btn);
+  height: var(--h-btn);
+  border-radius: var(--radius-sm);
+  color: var(--ink-soft);
+  transition:
+    background-color var(--duration-hover) ease-out,
+    color var(--duration-hover) ease-out;
+}
+
+.navbar-icon-btn:hover {
+  background: var(--ink-raised);
+  color: var(--bg);
 }
 
 .navbar-btn[aria-current='page']::after {
@@ -166,8 +196,8 @@
   left: 0;
   right: 0;
   bottom: 0;
-  height: var(--seal-bar);
-  background: var(--red);
+  height: var(--mark-bar);
+  background: var(--brand);
 }
 
 .icon-view-btn,
@@ -184,7 +214,7 @@
   min-width: var(--h-icon-btn);
   min-height: var(--h-icon-btn);
   padding: 0;
-  border-radius: var(--radius);
+  border-radius: var(--radius-sm);
   color: var(--text-muted);
   background: transparent;
   transition:
@@ -309,7 +339,7 @@
   color: var(--text);
   background: var(--bg);
   border: 1px solid var(--border-strong);
-  border-radius: var(--radius);
+  border-radius: var(--radius-sm);
   transition:
     background-color var(--duration-hover) ease-out,
     color var(--duration-hover) ease-out,

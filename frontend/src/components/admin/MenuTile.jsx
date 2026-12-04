@@ -1,11 +1,10 @@
-import { ImageOff } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 
 import { peso } from '../../lib/format';
 import { menuImageUrl } from '../../lib/menuImage';
 import Badge from '../shared/Badge';
+import DishPlaceholder from '../shared/DishPlaceholder';
 import IconButton from '../shared/IconButton';
-import MenuCode from '../shared/MenuCode';
 
 export default function MenuTile({ item, categoryName, onView, onEdit, onDelete }) {
   const { t } = useTranslation();
@@ -17,9 +16,8 @@ export default function MenuTile({ item, categoryName, onView, onEdit, onDelete 
         {src ? (
           <img src={src} alt={item.name_en} loading="lazy" />
         ) : (
-          <ImageOff className="tile-media-empty" size={28} strokeWidth={1.75} />
+          <DishPlaceholder />
         )}
-        <MenuCode code={item.menu_code} overlay />
         <span className="tile-status">
           <Badge value={item.is_available ? 'available' : 'sold out'} />
         </span>
@@ -27,9 +25,9 @@ export default function MenuTile({ item, categoryName, onView, onEdit, onDelete 
 
       <div className="tile-body">
         <span className="tile-name">{item.name_en}</span>
-        {item.name_zh ? (
-          <span className="dish-name-zh" lang="zh-Hans">
-            {item.name_zh}
+        {item.name_ko ? (
+          <span className="dish-name-ko" lang="ko">
+            {item.name_ko}
           </span>
         ) : null}
         <span className="tile-meta">{categoryName}</span>

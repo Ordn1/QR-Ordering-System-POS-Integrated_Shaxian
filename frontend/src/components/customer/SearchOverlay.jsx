@@ -3,8 +3,8 @@ import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { peso } from '../../lib/format';
-import { codeStartsWith } from '../../lib/menuCode';
 import { menuImageUrl } from '../../lib/menuImage';
+import DishPlaceholder from '../shared/DishPlaceholder';
 
 const NAME_BY_LANGUAGE = { en: 'name_en', fil: 'name_fil', bis: 'name_bis' };
 
@@ -32,8 +32,7 @@ export default function SearchOverlay({ items, language, onSelect, onClose }) {
         const name = (item[nameKey] || item.name_en || '').toLowerCase();
         return (
           name.includes(normalised) ||
-          codeStartsWith(item.menu_code, normalised) ||
-          (item.name_zh || '').includes(normalised)
+          (item.name_ko || '').includes(normalised)
         );
       })
     : [];
@@ -74,7 +73,7 @@ export default function SearchOverlay({ items, language, onSelect, onClose }) {
               }}
             >
               <div className="search-result-thumb">
-                {src ? <img src={src} alt="" loading="lazy" /> : null}
+                {src ? <img src={src} alt="" loading="lazy" /> : <DishPlaceholder />}
               </div>
               <div className="search-result-info">
                 <span className="search-result-name">{item[nameKey] || item.name_en}</span>

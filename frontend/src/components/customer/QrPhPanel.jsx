@@ -116,7 +116,7 @@ export default function QrPhPanel({ sessionId, txnId, onPaid }) {
 
       <div className="qrph-actions">
         {code?.image_url && !expired ? (
-          <a className="secondary-btn" href={code.image_url} download="shaxian-qrph.png">
+          <a className="secondary-btn" href={code.image_url} download="ramyeonbar99-qrph.png">
             <span className="btn-label">
               <Download size={20} strokeWidth={1.75} />
               {t('receipt.qrphSave')}

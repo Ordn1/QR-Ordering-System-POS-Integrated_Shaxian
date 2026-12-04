@@ -4,7 +4,7 @@ from typing import Literal
 from pydantic import BaseModel, Field, model_validator
 
 from app.models.enums import EventType, Language
-from app.schemas.fields import CONTROL_ID, MENU_CODE, SmallNonNegative, sized
+from app.schemas.fields import CONTROL_ID, SmallNonNegative, sized
 
 Signal = Literal["dwell", "back", "abandon", "revisit", "zoom", "missed_tap"]
 Offer = Literal["display", "taps", "crew"]
@@ -16,7 +16,6 @@ REQUIRED_DETAIL: dict[EventType, tuple[str, ...]] = {
     EventType.ASSIST_OFFERED: ("offer",),
     EventType.ASSIST_ACCEPTED: ("offer",),
     EventType.ASSIST_DECLINED: ("offer",),
-    EventType.CODE_ENTERED: ("code", "matched"),
 }
 
 
@@ -30,7 +29,6 @@ class Suggestion(BaseModel):
     name: str
     price: Decimal
     image_filename: str | None
-    model_filename: str | None = None
     lift: Decimal
     confidence: Decimal
 
@@ -50,8 +48,6 @@ class EventWrite(BaseModel):
     target: sized(40, CONTROL_ID) | None = None
     distance_px: int | None = Field(default=None, ge=0, le=500)
     offer: Offer | None = None
-    code: sized(4, MENU_CODE) | None = None
-    matched: bool | None = None
 
     @model_validator(mode="after")
     def check_detail(self) -> "EventWrite":

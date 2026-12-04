@@ -20,8 +20,10 @@ export default function Navbar({ links, identity, onSignOut }) {
   return (
     <nav className="navbar">
       <span className="navbar-brand">
-        <img className="navbar-logo" src="/logos/ShaxianIcon.png" alt="" />
-        沙县 Shaxian
+        <img className="navbar-logo" src="/logos/ramyeonbar99-emblem.png" alt="" />
+        <span>
+          {t('brand.word')} <span className="navbar-brand-number">{t('brand.number')}</span>
+        </span>
       </span>
 
       <div className="navbar-nav">
@@ -50,7 +52,7 @@ export default function Navbar({ links, identity, onSignOut }) {
         {onSignOut ? (
           <button
             type="button"
-            className="icon-view-btn"
+            className="navbar-icon-btn"
             aria-label={t('common.signOut')}
             onClick={onSignOut}
           >

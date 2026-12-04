@@ -1,8 +1,9 @@
 """Emit the data dictionary straight from the live database."""
 import subprocess, collections, re, textwrap
+from pathlib import Path
 
 SEP = "\x1f"
-DB = ["psql", "-d", "shaxian_ordering", "-U", "shaxian_app", "-tAF" + SEP, "-c"]
+DB = ["psql", "-d", "ramyeonbar99_ordering", "-U", "ramyeonbar99_app", "-tAF" + SEP, "-c"]
 
 def q(sql, width=None):
     """psql omits the trailing separator when the last field is empty, so pad."""
@@ -21,7 +22,7 @@ PURPOSE = {
  "tables":"Registers every physical table and the unique QR token printed on its marker. Referenced by sessions.",
  "staff_accounts":"Login credentials for the Service Crew and System Administrator roles. Passwords are never stored in plaintext.",
  "categories":"Menu category records and the order their tabs appear in. Referenced by menu_items.",
- "menu_items":"Every orderable item: its code from the printed menu board (A1, A3s, D2+), the register code the cashier keys into the Columbia POS (pos_code, staff-facing only), English, Filipino and Bisaya names plus the Chinese name, price, photo, and the nutrition and allergen disclosures required by the Menu Information Module.",
+ "menu_items":"Every orderable item: the optional register code the cashier keys into the shop register (pos_code, staff-facing only), English, Filipino and Bisaya names plus the Korean name, price, photo, and the nutrition and allergen disclosures required by the Menu Information Module.",
  "sessions":"One ordering interaction from QR scan to checkout. Anchors transactions, devices, analytics and priority declarations. Demographic fields are populated by direct user input, never by a camera. end_reason records why it closed: every order paid, idle or long-settled timeout, a new diner starting over at the table, or a staff reset.",
  "session_devices":"Every phone that joins a table session, plus any senior or PWD diner a phone adds who has no phone of their own. A Standard or single-device Priority session has one phone row; a Group session has two or more, enabling split-bill attribution. Each phone also keeps its own display settings: menu size, high contrast and bigger buttons.",
  "transactions":"Every placed order with its full tax and discount breakdown. Parent of transaction_items, payments and kitchen_queue, and the source read by the Apriori batch job.",
@@ -73,7 +74,7 @@ def enum_for(table, col):
 
 out = ["# Data Dictionary — QR-Based Table Ordering System",
        "",
-       "Introspected directly from the running PostgreSQL database (`shaxian_ordering`).",
+       "Introspected directly from the running PostgreSQL database (`ramyeonbar99_ordering`).",
        "Every type, size, constraint and default below is what the schema actually enforces.",
        "",
        f"**Fifteen tables.** Table numbering continues the paper's sequence from Table 9.",
@@ -122,5 +123,5 @@ out += ["", "## Key generation", "",
         "`app/models/keys.py` and validated by check constraints:",
         "`TBL-NNNN`, `STF-NNNN`, `CAT-NNNN`, `MNU-NNNN`, `APR-NNNN`.", ""]
 
-open("/Users/jkb/Documents/Shaxian/docs/data-dictionary.md","w").write("\n".join(out))
+open(Path(__file__).with_name("data-dictionary.md"),"w").write("\n".join(out))
 print("written:", len(out), "lines")

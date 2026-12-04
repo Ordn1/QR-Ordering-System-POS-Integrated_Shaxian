@@ -51,7 +51,7 @@ export default function TrayScene({ lines, tilt }) {
   const [entries, setEntries] = useState(() => lines.map((line) => ({ line, leaving: false })));
   const [seenLines, setSeenLines] = useState(lines);
   const colors = useMemo(
-    () => ({ lacquer: brandColor('--red-deep'), liner: brandColor('--cream') }),
+    () => ({ lacquer: brandColor('--ink'), liner: brandColor('--brand-tint') }),
     [],
   );
 

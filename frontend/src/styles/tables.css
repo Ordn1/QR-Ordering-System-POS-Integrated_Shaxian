@@ -11,7 +11,7 @@
 .queue-table thead th {
   height: var(--h-row);
   padding: 0 var(--space-4);
-  background: var(--cream);
+  background: var(--surface);
   border-bottom: 1px solid var(--border-strong);
   font-size: var(--font-xs);
   font-weight: var(--weight-emphasis);
@@ -45,7 +45,7 @@
 .data-table tbody tr:hover,
 .compact-table tbody tr:hover,
 .queue-table tbody tr:hover {
-  background: var(--cream-deep);
+  background: var(--brand-tint);
 }
 
 .compact-table thead th,
@@ -59,11 +59,11 @@
 }
 
 .queue-table tbody tr.table-row-priority td:first-child {
-  box-shadow: inset var(--seal-bar) 0 0 0 var(--red);
+  box-shadow: inset var(--mark-bar) 0 0 0 var(--brand);
 }
 
 .table-row-active {
-  background: var(--cream-deep);
+  background: var(--brand-tint);
 }
 
 .table-numeric {

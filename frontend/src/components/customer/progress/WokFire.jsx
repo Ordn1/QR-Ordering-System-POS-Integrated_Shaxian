@@ -91,7 +91,7 @@ export default function WokFire({ live, taps }) {
       <rect className="illo-iron-light" x="58" y="119" width="84" height="7" rx="3.5" />
       <ellipse className="illo-flame" cx="100" cy="120" rx="30" ry="2.5" />
       <rect className="illo-gloss" x="64" y="130" width="24" height="2.5" rx="1.25" />
-      <circle className="illo-red" cx="128" cy="133" r="3.5" />
+      <circle className="illo-brand" cx="128" cy="133" r="3.5" />
       <g className="illo-toss illo-pivot" style={PIVOT}>
         <path className="illo-line-iron" strokeWidth="6" d="M150 84L176 74" />
         <path className="illo-line-wood" strokeWidth="8.5" d="M170 76.3L190 68.6" />

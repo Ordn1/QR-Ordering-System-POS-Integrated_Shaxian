@@ -4,7 +4,7 @@ import secrets
 from fastapi import Request
 from fastapi.responses import JSONResponse
 
-logger = logging.getLogger("shaxian")
+logger = logging.getLogger("ramyeonbar99")
 
 
 class AppError(Exception):

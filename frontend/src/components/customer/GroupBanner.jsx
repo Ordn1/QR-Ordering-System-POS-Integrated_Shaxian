@@ -44,7 +44,7 @@ export default function GroupBanner({ session }) {
         <div className="group-banner-icon-wrap">
           <Users size={18} strokeWidth={2} />
         </div>
-        <div className="group-banner-content" style={{ flex: 1 }}>
+        <div className="group-banner-content">
           <p className="group-banner-title">
             {session.is_host ? t('group.hostTitle') : t('group.joinedTitle')}
           </p>
@@ -55,7 +55,7 @@ export default function GroupBanner({ session }) {
             })}
           </p>
         </div>
-        <div style={{ display: 'flex', gap: 'var(--space-2)', alignItems: 'center' }}>
+        <div className="group-banner-actions">
           <Button
             variant="secondary"
             icon={Pencil}

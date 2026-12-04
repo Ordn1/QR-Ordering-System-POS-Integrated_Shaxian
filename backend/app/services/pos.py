@@ -39,7 +39,7 @@ from app.services import order as order_service
 from app.services import queue as queue_service
 from app.services import session as session_service
 
-STORE_CODE = "SXN-STAANA-01"
+STORE_CODE = "RB99-MATINA-01"
 TERMINAL_CODE = "REG-01"
 ACTION = "pos_transmit"
 ENTITY = "pos_transmission"

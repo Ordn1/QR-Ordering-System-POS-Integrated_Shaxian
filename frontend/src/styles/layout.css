@@ -5,16 +5,8 @@
   min-height: 100vh;
 }
 
-.app-shell:has(.navbar)::before {
-  content: '';
-  position: fixed;
-  inset: 0;
-  background-image: url('/branding/ShaxianBricks.png');
-  background-size: cover;
-  background-position: center;
-  opacity: var(--brick-opacity);
-  pointer-events: none;
-  z-index: 0;
+.app-shell:has(.navbar) {
+  background: var(--surface);
 }
 
 .app-shell:has(.navbar) > * {
@@ -44,8 +36,7 @@
   gap: var(--space-4);
   height: var(--h-navbar);
   padding: 0 var(--space-6);
-  background: var(--cream);
-  border-bottom: 1px solid var(--border-strong);
+  background: var(--ink);
 }
 
 .navbar-brand {
@@ -54,14 +45,19 @@
   gap: var(--space-2);
   font-size: var(--font-md);
   font-weight: var(--weight-display);
-  color: var(--red-logo);
+  letter-spacing: var(--track-xs);
+  color: var(--bg);
   white-space: nowrap;
+  margin-right: var(--space-4);
+}
+
+.navbar-brand-number {
+  color: var(--brand);
 }
 
 .navbar-logo {
-  height: 34px;
-  width: auto;
-  mix-blend-mode: multiply;
+  width: var(--space-6);
+  height: var(--space-6);
 }
 
 .navbar-nav {
@@ -79,7 +75,7 @@
 
 .navbar-identity {
   font-size: var(--font-sm);
-  color: var(--text-muted);
+  color: var(--ink-soft);
 }
 
 .content-area {

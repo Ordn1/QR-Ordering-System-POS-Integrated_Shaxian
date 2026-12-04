@@ -25,9 +25,8 @@ const PARTIAL = {
   alphanumeric: new RegExp(`^[${LATIN}0-9 '\\-.()]*$`),
   numeric: /^[0-9]*$/,
   currency: /^[0-9]*(\.[0-9]{0,2})?$/,
-  menucode: /^([A-Za-z][0-9]{0,2}|[A-Za-z][0-9]{1,2}[a-z+])?$/,
   poscode: /^[A-Za-z0-9+-]*$/,
-  hanzi: /^[\u3400-\u9fff()（）]*$/u,
+  hangul: /^[\uac00-\ud7a3\u3131-\u318e0-9 ()]*$/u,
   freetext: null,
 };
 

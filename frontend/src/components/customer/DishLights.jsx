@@ -4,7 +4,7 @@ import { useMemo } from 'react';
 import { brandColor } from '../../lib/showcase';
 
 export default function DishLights() {
-  const colors = useMemo(() => ({ sky: brandColor('--cream'), ground: brandColor('--dish-clay') }), []);
+  const colors = useMemo(() => ({ sky: brandColor('--brand-tint'), ground: brandColor('--dish-clay') }), []);
 
   return (
     <>

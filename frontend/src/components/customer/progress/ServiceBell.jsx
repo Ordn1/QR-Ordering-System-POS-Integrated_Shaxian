@@ -31,23 +31,19 @@ const PUFFS = [
 function Bowl() {
   return (
     <>
-      <rect className="illo-speckle" x="142" y="132" width="24" height="6" rx="2" />
-      <ellipse className="illo-ceramic" cx="154" cy="104" rx="31" ry="7" />
+      <rect className="illo-gold-deep" x="142" y="132" width="24" height="6" rx="2" />
+      <ellipse className="illo-gold" cx="154" cy="104" rx="31" ry="7" />
       <ellipse className="illo-shade" cx="154" cy="103.5" rx="29" ry="6" />
-      <ellipse className="illo-broth" cx="154" cy="105" rx="27" ry="5" />
+      <ellipse className="illo-chili" cx="154" cy="105" rx="27" ry="5" />
       <path className="illo-line-noodle" strokeWidth="2.2" d="M136 105C142 101 148 107 154 103S164 107 170 104" />
-      <ellipse className="illo-meat" cx="148" cy="102" rx="5" ry="2.4" />
-      <path className="illo-wrapper" d="M158 104C156 100 161 98 163 100C166 98 170 101 168 104C166 107 160 107 158 104Z" />
+      <ellipse className="illo-egg" cx="161" cy="102.5" rx="6" ry="3.4" />
+      <ellipse className="illo-yolk" cx="161.5" cy="102.5" rx="3" ry="1.9" />
       <circle className="illo-scallion" cx="141" cy="104" r="1.4" />
       <circle className="illo-scallion" cx="160" cy="101.5" r="1.4" />
       <circle className="illo-scallion" cx="165" cy="106.5" r="1.4" />
-      <path className="illo-ceramic" d="M123 104A31 7 0 0 0 185 104C183 123 170 134 154 134C138 134 125 123 123 104Z" />
+      <path className="illo-gold" d="M123 104A31 7 0 0 0 185 104C183 123 170 134 154 134C138 134 125 123 123 104Z" />
       <path className="illo-shade" d="M185 104C183 123 170 134 154 134C166 131 174 122 176 109Z" />
       <path className="illo-line-gold-deep" strokeWidth="2" d="M124.5 108.5A29.5 6.5 0 0 0 183.5 108.5" />
-      <circle className="illo-speckle" cx="134" cy="116" r="1.1" />
-      <circle className="illo-speckle" cx="146" cy="124" r="1.1" />
-      <circle className="illo-speckle" cx="162" cy="119" r="1.1" />
-      <circle className="illo-speckle" cx="140" cy="127" r="1" />
       <path className="illo-line-gloss" strokeWidth="3" d="M129 112C131 119 135 124 140 127" />
     </>
   );

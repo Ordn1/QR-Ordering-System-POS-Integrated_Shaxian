@@ -138,10 +138,10 @@ async def _open_qrph_intent(
                 "currency": "PHP",
                 "payment_method_allowed": ["qrph"],
                 "description": (
-                    f"Shaxian Snacks · Table {table.table_number} · "
+                    f"Ramyeonbar 99 · Table {table.table_number} · "
                     f"Order Q-{transaction.queue_number:03d}"
                 ),
-                "statement_descriptor": "Shaxian Snacks",
+                "statement_descriptor": "Ramyeonbar 99",
                 "metadata": {
                     "txn_id": str(transaction.txn_id),
                     "payment_id": str(payment.payment_id),
@@ -218,7 +218,7 @@ async def initiate_online_payment(
                 "show_description": True,
                 "show_line_items": True,
                 "description": (
-                    f"Shaxian Snacks · Table {table.table_number} · "
+                    f"Ramyeonbar 99 · Table {table.table_number} · "
                     f"Order Q-{transaction.queue_number:03d}"
                 ),
                 "payment_method_types": ["gcash", "paymaya", "card"],

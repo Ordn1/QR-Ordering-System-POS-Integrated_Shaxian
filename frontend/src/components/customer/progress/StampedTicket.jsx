@@ -63,7 +63,7 @@ export default function StampedTicket({ live, taps, ahead = 0, queueLabel }) {
             <g key={taps} className={stamping ? 'illo-hit illo-top' : undefined}>
               <path className="illo-shade" transform="translate(3 3)" d={TICKET} />
               <path className="illo-paper" d={TICKET} />
-              <rect className="illo-red" x="-30" y="4" width="60" height="5" />
+              <rect className="illo-brand" x="-30" y="4" width="60" height="5" />
               <text className="illo-label" y="29">
                 {queueLabel}
               </text>
@@ -73,22 +73,16 @@ export default function StampedTicket({ live, taps, ahead = 0, queueLabel }) {
               <rect className="illo-faint" x="-20" y="66" width="16" height="3" rx="1.5" />
               <rect className="illo-faint" x="-20" y="73" width="12" height="3" rx="1.5" />
               <g transform="translate(14 72)">
-                <g className={stamping ? 'illo-seal illo-center' : undefined}>
+                <g className={stamping ? 'illo-imprint illo-center' : undefined}>
                   <g transform="rotate(-8)">
-                    <rect className="illo-red" x="-11" y="-11" width="22" height="22" />
-                    <rect className="illo-line-paper" x="-7.5" y="-7.5" width="15" height="15" strokeWidth="1.6" />
-                    <rect className="illo-paper" x="-3" y="-3" width="6" height="6" />
+                    <circle className="illo-brand" r="11" />
+                    <circle className="illo-line-ink" r="7.5" strokeWidth="1.4" />
+                    <path className="illo-ink" d="M-4.5-1H4.5A4.5 4.5 0 0 1-4.5-1Z" />
+                    <path className="illo-line-ink" strokeWidth="1.2" d="M-3-4.5L4-6.5M-3-3L4-4" />
                   </g>
                 </g>
                 {stamping ? (
-                  <rect
-                    className="illo-line-red illo-ink-ring illo-center"
-                    x="-12"
-                    y="-12"
-                    width="24"
-                    height="24"
-                    strokeWidth="2"
-                  />
+                  <circle className="illo-line-brand illo-ink-ring illo-center" r="12" strokeWidth="2" />
                 ) : null}
               </g>
               <Clip width={14} />
@@ -97,13 +91,13 @@ export default function StampedTicket({ live, taps, ahead = 0, queueLabel }) {
           {stamping ? (
             <g key={`stamp-${taps}`} transform="translate(14 84)">
               <g className="illo-stamp illo-base">
-                <rect className="illo-red-deep" x="-13" y="-7" width="26" height="7" rx="1" />
+                <rect className="illo-ink" x="-13" y="-7" width="26" height="7" rx="1" />
                 <rect className="illo-wood" x="-15" y="-17" width="30" height="11" rx="2.5" />
                 <rect className="illo-shade" x="4" y="-17" width="11" height="11" rx="2.5" />
                 <rect className="illo-wood" x="-4.5" y="-31" width="9" height="15" />
                 <rect className="illo-shade" x="1" y="-31" width="3.5" height="15" />
-                <ellipse className="illo-red" cx="0" cy="-36" rx="11" ry="8" />
-                <path className="illo-red-deep" d="M5-42.5C9.5-40.5 11-38 11-36C11-31.6 6.1-28 0-28C5-31 7-36 5-42.5Z" />
+                <ellipse className="illo-brand" cx="0" cy="-36" rx="11" ry="8" />
+                <path className="illo-brand-deep" d="M5-42.5C9.5-40.5 11-38 11-36C11-31.6 6.1-28 0-28C5-31 7-36 5-42.5Z" />
                 <ellipse className="illo-shine" cx="-4.5" cy="-39.5" rx="4" ry="2.2" />
               </g>
             </g>

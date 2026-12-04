@@ -133,7 +133,7 @@ export default function Modal({
         ) : null}
         <ToastRegion inModal />
         <header className="modal-header" onPointerDown={startDrag}>
-          <span className="seal" aria-hidden="true" />
+          <span className="mark" aria-hidden="true" />
           <h2 className="modal-title">{title}</h2>
         </header>
         <div className="modal-body">{children}</div>

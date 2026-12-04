@@ -2,7 +2,6 @@ import {
   ALargeSmall,
   Accessibility,
   BellRing,
-  Hash,
   MousePointerClick,
   Search,
   UserPlus,
@@ -13,7 +12,6 @@ import { Navigate, Outlet, useLocation, useNavigate, useParams } from 'react-rou
 
 import AssistOffer from '../../components/customer/AssistOffer';
 import BottomBar from '../../components/customer/BottomBar';
-import CodeKeypad from '../../components/customer/CodeKeypad';
 import CompanionForm from '../../components/customer/CompanionForm';
 import DisplaySheet from '../../components/customer/DisplaySheet';
 import GroupBanner from '../../components/customer/GroupBanner';
@@ -64,7 +62,6 @@ export default function CustomerShell() {
   const [showSearch, setShowSearch] = useState(false);
   const [showDisplay, setShowDisplay] = useState(false);
   const [showHelp, setShowHelp] = useState(false);
-  const [showKeypad, setShowKeypad] = useState(false);
   const [declaring, setDeclaring] = useState(false);
   const [addingPerson, setAddingPerson] = useState(false);
   const openDeclaration = useCallback(() => setDeclaring(true), []);
@@ -194,7 +191,6 @@ export default function CustomerShell() {
         name,
         price: item.price,
         image_filename: item.image_filename,
-        model_filename: item.model_filename,
       },
       quantity,
     );
@@ -214,13 +210,6 @@ export default function CustomerShell() {
         }
         guidance.askForHelp();
       },
-    },
-    {
-      key: 'code',
-      icon: Hash,
-      title: t('help.codeTitle'),
-      body: t('help.codeBody'),
-      onSelect: () => setShowKeypad(true),
     },
     {
       key: 'display',
@@ -279,14 +268,6 @@ export default function CustomerShell() {
       <header className="customer-header">
         <span className="customer-table">{t('menu.table', { number: session.table_number })}</span>
         <div className="customer-header-actions">
-          <button
-            type="button"
-            className="header-icon-btn"
-            aria-label={t('keypad.title')}
-            onClick={() => setShowKeypad(true)}
-          >
-            <Hash size={20} strokeWidth={1.75} />
-          </button>
           <button
             type="button"
             className="header-icon-btn"
@@ -350,7 +331,6 @@ export default function CustomerShell() {
               name: suggestion.name,
               price: suggestion.price,
               image_filename: suggestion.image_filename,
-              model_filename: suggestion.model_filename,
             });
             accept(suggestion);
             toast.success(`${suggestion.name} · ${t('menu.addToCart')}`);
@@ -393,16 +373,6 @@ export default function CustomerShell() {
       {showDisplay ? <DisplaySheet onClose={() => setShowDisplay(false)} /> : null}
 
       {showHelp ? <HelpSheet actions={helpActions} onClose={() => setShowHelp(false)} /> : null}
-
-      {showKeypad ? (
-        <CodeKeypad
-          items={allItems}
-          nameKey={nameKey}
-          sessionId={session.session_id}
-          onAdd={addItem}
-          onClose={() => setShowKeypad(false)}
-        />
-      ) : null}
 
       {declaring ? <PriorityDeclaration onClose={() => setDeclaring(false)} /> : null}
 

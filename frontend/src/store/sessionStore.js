@@ -7,7 +7,7 @@ import { useCartStore } from './cartStore';
 import { toast } from './toastStore';
 import { useUiStore } from './uiStore';
 
-const STORAGE_KEY = 'shaxian.devices';
+const STORAGE_KEY = 'rb99.devices';
 
 let inflightPromise = null;
 let inflightKey = null;
@@ -31,7 +31,7 @@ function recall(qrToken) {
   } catch { }
 
   try {
-    const legacy = JSON.parse(localStorage.getItem('shaxian.device'));
+    const legacy = JSON.parse(localStorage.getItem('rb99.device'));
     if (legacy?.qrToken === qrToken && legacy?.deviceToken) {
       remember(qrToken, legacy.deviceToken);
       return legacy.deviceToken;

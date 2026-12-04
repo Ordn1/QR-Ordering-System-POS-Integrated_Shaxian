@@ -516,12 +516,12 @@ def upgrade() -> None:
     )
     op.execute("CREATE INDEX idx_audit_staff_time ON audit_log (staff_id, occurred_at DESC)")
     op.execute("CREATE INDEX idx_audit_entity ON audit_log (entity_type, entity_id)")
-    op.execute("REVOKE UPDATE, DELETE, TRUNCATE ON audit_log FROM shaxian_app")
+    op.execute("REVOKE UPDATE, DELETE, TRUNCATE ON audit_log FROM ramyeonbar99_app")
 
 
 def downgrade() -> None:
     # Delete
-    op.execute("GRANT UPDATE, DELETE, TRUNCATE ON audit_log TO shaxian_app")
+    op.execute("GRANT UPDATE, DELETE, TRUNCATE ON audit_log TO ramyeonbar99_app")
 
     for table in TABLES_IN_ORDER:
         op.drop_table(table)
