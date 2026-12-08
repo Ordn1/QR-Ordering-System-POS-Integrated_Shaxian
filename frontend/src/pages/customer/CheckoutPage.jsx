@@ -1,4 +1,4 @@
-import { Check, CheckCircle2, CreditCard, QrCode, Receipt, Store } from 'lucide-react';
+import { Receipt } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -13,8 +13,9 @@ import {
 import { placeOrder, quoteOrder } from '../../api/orders';
 import { fetchTableCart, syncDeviceCart } from '../../api/sessions';
 import Button from '../../components/shared/Button';
+import PaymentMethodPicker from '../../components/customer/PaymentMethodPicker';
 import Money from '../../components/shared/Money';
-import { peso, queueLabel } from '../../lib/format';
+import { peso } from '../../lib/format';
 import { DURATION, MOVE, prefersReducedMotion } from '../../lib/motion';
 import { cartPayload, useCartStore } from '../../store/cartStore';
 import { companionName } from '../../lib/shareLabel';
@@ -48,7 +49,6 @@ export default function CheckoutPage() {
   const [activeScope, setActiveScope] = useState(initialScope);
   const [method, setMethod] = useState('cashier');
   const [placing, setPlacing] = useState(false);
-  const [placedReceipt, setPlacedReceipt] = useState(null);
   const [quote, setQuote] = useState(null);
   const [displayLines, setDisplayLines] = useState(lines);
   const [loadingScope, setLoadingScope] = useState(true);
@@ -56,13 +56,13 @@ export default function CheckoutPage() {
 
   const deducting =
     Boolean(quote?.discount_applied) && settledQuote !== quote && !prefersReducedMotion();
-  const onlineBlocked = quote ? !quote.online_allowed : false;
+  const onlineBlocked = quote?.discount_status === 'pending';
   const discountedShares = (quote?.shares ?? []).filter((share) => Number(share.discount_amount) > 0);
   const companionOnlyDiscount =
     discountedShares.length > 0 && discountedShares.every((share) => share.pays_at_cashier)
       ? discountedShares[0]
       : null;
-  const chosenMethod = onlineBlocked ? 'cashier' : method;
+  const chosenMethod = method;
 
   useEffect(() => {
     if (!quote?.discount_applied) {
@@ -82,6 +82,7 @@ export default function CheckoutPage() {
 
     async function loadQuoteAndLines() {
       setLoadingScope(true);
+      setQuote(null);
       try {
         if (lines.length > 0) {
           await syncDeviceCart(session.session_id, cartPayload(lines), i18n.language).catch(
@@ -97,6 +98,10 @@ export default function CheckoutPage() {
         let resolvedScope =
           requestedScope || (session?.group_mode ? 'split' : 'single');
 
+        if (tableCart.active_txn_id && !lines.length) {
+          navigate(`/t/${qrToken}/receipt?txn_id=${tableCart.active_txn_id}`, { replace: true });
+          return;
+        }
         const myShare = tableCart.shares.find((s) => s.is_me);
         const myLines = (myShare?.lines ?? []).map((l) => ({
           item_id: l.item_id,
@@ -117,17 +122,8 @@ export default function CheckoutPage() {
 
         let effectiveLines = lines;
 
-        if (resolvedScope === 'table') {
+        if (resolvedScope === 'table' || resolvedScope === 'split') {
           effectiveLines = allTableLines.length > 0 ? allTableLines : lines;
-        } else if (resolvedScope === 'split') {
-          if (lines.length > 0) {
-            effectiveLines = lines;
-          } else if (myLines.length > 0) {
-            effectiveLines = myLines;
-          } else if (allTableLines.length > 0) {
-            resolvedScope = 'table';
-            effectiveLines = allTableLines;
-          }
         } else {
           if (lines.length > 0) {
             effectiveLines = lines;
@@ -171,47 +167,9 @@ export default function CheckoutPage() {
     return () => {
       cancelled = true;
     };
-  }, [session?.session_id, session?.group_mode, lines, requestedScope, i18n.language]);
+  }, [session?.session_id, session?.group_mode, lines, requestedScope, i18n.language, navigate, qrToken]);
 
-  if (placedReceipt) {
-    return (
-      <main className="customer-page">
-        <section className="receipt-hero-card">
-          <div className="receipt-hero-badge">
-            <CheckCircle2 size={36} strokeWidth={2} className="text-green" />
-          </div>
-          <p className="receipt-hero-eyebrow">{t('receipt.queueNumber')}</p>
-          <h2 className="receipt-hero-number numeric">
-            {queueLabel(placedReceipt.queue_number)}
-          </h2>
-          <p className="receipt-note">
-            Present Queue Code {queueLabel(placedReceipt.queue_number)} at the Cashier POS Counter to pay.
-          </p>
-        </section>
-        <div className="receipt-actions">
-          <Button
-            variant="primary"
-            onClick={() =>
-              navigate(`/t/${qrToken}/receipt?txn_id=${placedReceipt.txn_id}`, {
-                state: { receipt: placedReceipt },
-                replace: true,
-              })
-            }
-          >
-            View Digital Receipt
-          </Button>
-          <Button
-            variant="secondary"
-            onClick={() => navigate(`/t/${qrToken}/status`)}
-          >
-            {t('nav.status')}
-          </Button>
-        </div>
-      </main>
-    );
-  }
-
-  if (!loadingScope && displayLines.length === 0 && lines.length === 0 && !placedRef.current) {
+  if (!loadingScope && displayLines.length === 0 && lines.length === 0 && !placing) {
     return <Navigate to={`/t/${qrToken}/cart`} replace />;
   }
 
@@ -226,35 +184,16 @@ export default function CheckoutPage() {
 
       const receipt = await placeOrder(session.session_id, {
         items: itemsToSend,
-        payment_method: chosenMethod === 'cashier' ? 'cashier' : 'online',
-        online_channel: chosenMethod === 'qrph' ? 'qrph' : 'checkout',
+        payment_method: chosenMethod,
         language: langCode,
-        origin_url: window.location.origin,
         checkout_scope: activeScope,
       });
 
       placedRef.current = true;
-      setPlacedReceipt(receipt);
+      useCartStore.getState().clear();
       completed?.('place');
 
-      if (receipt.checkout_url) {
-        useCartStore.getState().clear();
-        window.location.assign(receipt.checkout_url);
-        return;
-      }
-
-      if (receipt.fallback_to_cashier) {
-        toast.info(
-          t('checkout.offlineFallback', {
-            defaultValue: 'Online payment is unavailable. Switched to Pay at Cashier.',
-          }),
-        );
-      } else {
-        toast.success(
-          `${t('checkout.placed')} · ${queueLabel(receipt.queue_number)}`,
-        );
-      }
-
+      toast.success(t('checkout.placed'));
       navigate(`/t/${qrToken}/receipt?txn_id=${receipt.txn_id}`, {
         state: { receipt, placedAt: Date.now() },
         replace: true,
@@ -273,7 +212,7 @@ export default function CheckoutPage() {
           {activeScope === 'table'
             ? `${t('checkout.title')} · Entire Table`
             : activeScope === 'split'
-              ? `${t('checkout.title')} · My Share`
+              ? `${t('checkout.title')} · ${t('split.title')}`
               : t('checkout.title')}
         </h1>
       </div>
@@ -404,68 +343,14 @@ export default function CheckoutPage() {
 
       <section className="payment-options-section">
         <h2 className="section-title-sm">{t('checkout.payment')}</h2>
-        <div className="payment-card-grid">
-          <button
-            type="button"
-            className={`payment-card${chosenMethod === 'cashier' ? ' selected' : ''}`}
-            onClick={() => setMethod('cashier')}
-          >
-            <div className="payment-card-icon-wrap">
-              <Store size={22} strokeWidth={1.75} />
-            </div>
-            <div className="payment-card-text">
-              <span className="payment-card-title">{t('checkout.payAtCashier')}</span>
-            </div>
-            <div className="payment-card-check">
-              {chosenMethod === 'cashier' ? <Check size={16} strokeWidth={2.5} /> : null}
-            </div>
-          </button>
-
-          <button
-            type="button"
-            className={`payment-card${chosenMethod === 'online' ? ' selected' : ''}`}
-            disabled={onlineBlocked}
-            onClick={() => setMethod('online')}
-          >
-            <div className="payment-card-icon-wrap">
-              <CreditCard size={22} strokeWidth={1.75} />
-            </div>
-            <div className="payment-card-text">
-              <span className="payment-card-title">{t('checkout.payOnline')}</span>
-              <span className="payment-card-hint">
-                {onlineBlocked ? t('checkout.onlineNeedsId') : t('checkout.payOnlineHint')}
-              </span>
-            </div>
-            <div className="payment-card-check">
-              {chosenMethod === 'online' ? <Check size={16} strokeWidth={2.5} /> : null}
-            </div>
-          </button>
-
-          <button
-            type="button"
-            className={`payment-card${chosenMethod === 'qrph' ? ' selected' : ''}`}
-            disabled={onlineBlocked}
-            onClick={() => setMethod('qrph')}
-          >
-            <div className="payment-card-icon-wrap">
-              <QrCode size={22} strokeWidth={1.75} />
-            </div>
-            <div className="payment-card-text">
-              <span className="payment-card-title">{t('checkout.payQrph')}</span>
-              <span className="payment-card-hint">
-                {onlineBlocked ? t('checkout.onlineNeedsId') : t('checkout.payQrphHint')}
-              </span>
-            </div>
-            <div className="payment-card-check">
-              {chosenMethod === 'qrph' ? <Check size={16} strokeWidth={2.5} /> : null}
-            </div>
-          </button>
-        </div>
+        <PaymentMethodPicker method={chosenMethod} onChange={setMethod}
+          qrHint={t(onlineBlocked ? 'checkout.onlineNeedsId' : 'ticket.openPayment')} />
       </section>
 
       <div className="checkout-submit-wrap">
         <Button
           variant="checkout"
+          disabled={loadingScope || !quote}
           loading={placing}
           ref={trackControl?.('place')}
           onClick={submit}

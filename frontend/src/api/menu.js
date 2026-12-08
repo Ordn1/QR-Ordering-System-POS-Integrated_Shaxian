@@ -6,6 +6,7 @@ export const updateCategory = (catId, payload) =>
   api.patch(`/menu/categories/${catId}`, payload);
 export const deleteCategory = (catId) => api.delete(`/menu/categories/${catId}`);
 
+export const listStaffItems = () => api.get('/menu/staff/items');
 export const listItems = () => api.get('/menu/items');
 export const listMenuImages = () => api.get('/menu/images');
 export const createItem = (payload) => api.post('/menu/items', payload);

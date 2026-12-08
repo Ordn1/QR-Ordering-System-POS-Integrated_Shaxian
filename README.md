@@ -44,6 +44,13 @@ python -m seeds.run         # populate demo data, prints table QR URLs
 uvicorn app.main:app --reload --port 8001
 ```
 
+For an existing database, run `python -m alembic upgrade head` from `backend/` before serving the updated app. The upgrade adds the merchant payment and recommendation fields while preserving the saved table QR tokens, tickets, and payments.
+
+For an existing installation with the retired 60-dish demo menu, run
+`alembic upgrade head` and then `python -m seeds.upgrade_menu` from `backend/`.
+This activates the Ramyeonbar 99 catalog and keeps staff accounts, table codes,
+and historical receipts. New recommendation rules use orders from the current catalog.
+
 To reset the database between test runs, stop the backend and run:
 
 ```bash
@@ -88,28 +95,7 @@ are relative to the day you seed, and the table QR tokens change.
 
 ### Senior and PWD discount
 
-A declaration belongs to the phone that made it, so in a group only that
-phone's items are discounted. The discount stays provisional until the crew
-checks the ID in the cash confirmation dialog:
-
-- **Valid ID**: keeps the discount. The last four digits, the cardholder and
-  the issuing LGU can be recorded too; they are optional.
-- **No valid ID**: re-prices that phone's items at full VAT. The dialog shows
-  the new amount before the cashier confirms.
-
-Discounted shares are paid at the cashier, and cash cannot be confirmed
-while a check is still pending. Pregnant diners get queue priority without
-a discount, so they skip the check.
-
-**People without a phone.** A phone can add a senior or PWD diner who has no
-phone ("Lola · Senior") from Help or the cart. The menu then shows "Ordering
-for: Me · Lola", and her dishes:
-- carry her discount;
-- are grouped under her name;
-- are paid at the cashier, where the crew sees "Lola (added by Phone 1)" on
-  the ID check.
-
-A phone can add up to four people, and only for itself.
+Diners select Senior Citizen, PWD or Pregnant from the menu. A cashier visually checks the physical Senior Citizen or PWD ID before collecting payment. Approval recalculates only the eligible diner's items with the existing VAT exemption and discount. Rejection leaves that share payable at full price. The system records the outcome, staff member and time. Pregnancy gives preparation priority. Display controls are available to everyone.
 
 ## Frontend
 
@@ -163,7 +149,7 @@ the diner taps yes:
 The **Help** tab in the bottom bar collects everything:
 - the step-by-step guide;
 - text and buttons;
-- **asking a crew member**, which shows on the kitchen queue and the POS with
+- **asking a crew member**, which shows on the staff queue with
   an "On my way" button;
 - the priority declaration;
 - adding someone without a phone.
@@ -179,37 +165,16 @@ Malgun Gothic).
 
 ## Alpha testing on the shop's Wi-Fi
 
-### The counter: parallel POS
+### Cashier, kitchen and table turnover
 
-The counter's register prints the BIR receipt and cannot be written to, so
-the system runs on a cashier tablet beside it and replaces the paper slips:
+A table QR opens the current session and remembers the phone. Checkout issues a ticket before payment. Each itemized share displays its amount and payment status. A companion can give the ticket number at the counter.
 
-- The **POS** page (`/staff/pos`) recalls a QR order by its queue number. The
-  slip lists each dish's register code (or its name, until a code is set) and
-  quantity, split into Senior / PWD and Regular items, ready to key into the
-  shop register.
-- **Show barcodes** adds a Code 128 barcode for each code, for a USB scanner on
-  the register. Reading a barcode off a screen needs an imager (CCD or 2D)
-  scanner; most laser scanners cannot.
-- **Settle** opens one dialog: check each Senior / PWD ID, choose Cash, GCash
-  (the counter QR standee) or Card (the counter terminal), and confirm. One tap
-  records the payment and the slip.
-- Kitchen tickets show the dish and quantity: `Tteokbokki × 2`.
-
-### Tables free themselves
-
-A table goes back to vacant on its own when:
-
-- every order on it is paid, and no phone at the table is still filling a cart;
-- no order is placed within 30 minutes of the last phone joining;
-- 45 minutes pass after its last order with nothing left to pay.
-
-A phone that scans a table with an order in progress is never turned away. It
-is asked whether it is joining that order or starting a new one; starting a new
-one closes the old session, and its kitchen tickets and payments are kept.
-Diners who have paid can still call a crew member for 45 minutes. Staff can
-still set any table vacant, occupied or reserved by hand, and an admin's
-reserved status survives the automatic release.
+- For **Pay via QR Ph (GCash / Maya / Bank)**, scan the printed merchant QR or save the merchant image from the ticket. Copy the exact amount and submit the full wallet reference or its last 4–6 digits. The cashier always verifies the full reference and amount against the merchant record.
+- The **POS Register** at `/staff/pos` takes walk-in orders, records tender and sends paid tickets to the kitchen. The **Cashier** screen handles QR orders from diners' phones.
+- Place the restaurant's verified merchant QR PNG at `frontend/public/assets/merchant-qrph.png` to enable the image and download. Set `VITE_MERCHANT_QR_PATH` in `frontend/.env.local` before starting or building the frontend to use a different path under `frontend/public/`. Without the file, the ticket directs diners to the printed standee.
+- For **Pay at Counter (Cash / Card)**, receive cash or verify approval on the card terminal. Confirm the received amount in the Cashier screen. Manually enter the sale in the restaurant POS and issue its receipt there.
+- The final settled share releases the order to the kitchen. Staff mark it preparing, ready for table delivery, then delivered. Every connected diner receives the updates.
+- Staff use Tables & QR to turn over the table after the party leaves. Empty idle sessions can expire. Payment and delivery both leave an occupied session open.
 
 ### HTTPS on the LAN
 
@@ -244,9 +209,7 @@ cd backend
 python export_qr_codes.py
 ```
 
-In offline LAN mode leave `PAYMONGO_SECRET_KEY` empty, and online payment falls
-back to the cashier. With internet, PayMongo sandbox keys turn on GCash, Maya,
-card and QR Ph.
+Ordering, cash settlement and the kitchen queue work on the local network. Wallet payments require connectivity to the wallet and merchant services.
 
 ## 3D dish showcase
 

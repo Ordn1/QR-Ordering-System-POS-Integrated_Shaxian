@@ -4,6 +4,7 @@ const MAX_VISIBLE = 3;
 const DURATION = { success: 3000, info: 4000, error: null };
 
 const timers = new Map();
+let nextToastId = 1;
 
 function clearTimer(id) {
   const timer = timers.get(id);
@@ -31,7 +32,7 @@ export const useToastStore = create((set, get) => ({
       return existing.id;
     }
 
-    const id = crypto.randomUUID();
+    const id = nextToastId++;
     set((state) => {
       const next = [...state.toasts, { id, type, message }];
       const overflow = next.slice(0, Math.max(0, next.length - MAX_VISIBLE));

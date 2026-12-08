@@ -80,12 +80,7 @@ class OrderState:
 async def open_session(
     db: AsyncSession, qr_token: UUID, device_token: UUID | None, mode: OpenMode = "auto"
 ) -> OpenedSession:
-    """Open, rejoin or join a table session from a scanned QR token.
-
-    A phone outside the table's active session is asked whether it is ordering with
-    that table or starting a new order, and is never turned away. An OpenedSession
-    without a session means that question has to be answered first.
-    """
+    """Open a table session or attach the phone to the session already at that table."""
     # Read
     table = await db.scalar(
         select(Table)
@@ -120,11 +115,7 @@ async def open_session(
             await db.commit()
             return OpenedSession(table, current, known, closed=tuple(closed))
 
-    if current is not None and mode == "auto":
-        await db.commit()
-        return OpenedSession(table, closed=tuple(closed))
-
-    if current is not None and mode == "join":
+    if current is not None:
         # Create
         device = SessionDevice(session_id=current.session_id, is_host=False)
         db.add(device)
@@ -134,11 +125,6 @@ async def open_session(
         await db.refresh(current)
         await db.refresh(device)
         return OpenedSession(table, current, device, closed=tuple(closed))
-
-    for session in active:
-        if session not in closed:
-            await end_session(db, session, SessionEndReason.NEW_CUSTOMER_OVERRIDE, now)
-            closed.append(session)
 
     # Create
     session = Session(table_id=table.table_id)
@@ -199,15 +185,11 @@ async def order_state(db: AsyncSession, session_id: int) -> OrderState:
 
 
 async def _stale(db: AsyncSession, session: Session, now: datetime) -> bool:
-    """Past its maximum age, idle with no order placed, or long settled with nothing owed."""
-    if now - session.started_at > timedelta(hours=settings.SESSION_MAX_AGE_HOURS):
-        return True
-
-    state = await order_state(db, session.session_id)
-    if state.unpaid:
+    """Staff turn over occupied tables. Only empty, idle sessions expire."""
+    if _TABLE_CARTS.get(session.session_id) or await db.scalar(
+        select(Transaction.txn_id).where(Transaction.session_id == session.session_id).limit(1)
+    ):
         return False
-    if state.placed:
-        return now - state.last_placed > timedelta(minutes=settings.SESSION_SETTLED_MINUTES)
 
     last_joined = await db.scalar(
         select(func.max(SessionDevice.joined_at)).where(
@@ -248,30 +230,6 @@ async def expire_stale_sessions(db: AsyncSession) -> list[Session]:
     return expired
 
 
-async def close_if_settled(db: AsyncSession, session_id: int) -> Session | None:
-    """End a session once every order on it is paid and nobody at the table is mid-cart."""
-    session = await db.get(Session, session_id)
-    if session is None:
-        return None
-
-    await db.execute(
-        select(Table.table_id).where(Table.table_id == session.table_id).with_for_update()
-    )
-    await db.refresh(session)
-    if session.ended_at is not None or _TABLE_CARTS.get(session_id):
-        return None
-
-    state = await order_state(db, session_id)
-    if state.unpaid or not state.paid:
-        return None
-
-    await end_session(db, session, SessionEndReason.COMPLETED)
-
-    # Commit
-    await db.commit()
-    return session
-
-
 def diners_present(session: Session, now: datetime) -> bool:
     """Diners keep their table for a while after paying, so they can still call the crew."""
     if session.ended_at is None:
@@ -294,6 +252,10 @@ async def authorize_device(db: AsyncSession, session_id: int, device_token: UUID
     if device is None:
         raise PermissionError("This device is not part of that table session.")
     return device
+
+
+async def lock_session(db: AsyncSession, session_id: int) -> None:
+    await db.execute(select(Session.session_id).where(Session.session_id == session_id).with_for_update())
 
 
 async def get_session(db: AsyncSession, session_id: int) -> Session:
@@ -378,6 +340,12 @@ async def declare_priority(
     if session.ended_at is not None:
         raise BusinessRuleError("That table session has ended. Scan the QR code again.")
 
+    await lock_session(db, session_id)
+    if await db.scalar(select(TransactionItem.txi_id).join(Transaction).where(
+        Transaction.session_id == session_id, TransactionItem.device_id == device.device_id,
+        Transaction.status.not_in(DROPPED),
+    ).limit(1)):
+        raise BusinessRuleError("Your declaration is attached to an existing ticket.")
     existing = await device_declaration(db, session_id, device.device_id)
     if existing is not None and existing.verified_at is not None:
         raise BusinessRuleError(
@@ -555,16 +523,13 @@ async def declarations_for(
 
 
 async def discount_devices(db: AsyncSession, session_id: int) -> set[int]:
-    """Phones whose lines carry the statutory discount, per Algorithms.md §4.5.
-
-    A row stays eligible while its ID check is pending and after the cashier verifies
-    it; a rejected check clears the flag.
-    """
+    """Only verified diners receive the statutory discount."""
     return set(
         await db.scalars(
             select(PriorityVerificationLog.device_id).where(
                 PriorityVerificationLog.session_id == session_id,
                 PriorityVerificationLog.discount_eligible.is_(True),
+                PriorityVerificationLog.verified_at.is_not(None),
             )
         )
     )
@@ -751,7 +716,7 @@ async def add_companion(
     db: AsyncSession,
     session_id: int,
     manager: SessionDevice,
-    display_name: str,
+    display_name: str | None,
     declared: PriorityStatus,
 ) -> Session:
     """Add a senior or PWD diner who has no phone. Their items carry their own discount."""
@@ -775,10 +740,12 @@ async def add_companion(
         session_id=session_id,
         managed_by_device_id=manager.device_id,
         is_host=False,
-        display_name=display_name.strip(),
+        display_name=display_name,
     )
     db.add(companion)
     await db.flush()
+    if not display_name:
+        companion.display_name = f"Diner {companion.device_id}"
     db.add(
         PriorityVerificationLog(
             session_id=session_id,
@@ -926,7 +893,7 @@ async def get_table_cart(
     active_open_txn: Transaction | None = None
     active_payments: list[Payment] = []
 
-    if ordering_session.group_mode:
+    if ordering_session.group_mode and not live_item_ids:
         txns = list(
             await db.scalars(
                 select(Transaction)
@@ -941,14 +908,7 @@ async def get_table_cart(
             payments = list(
                 await db.scalars(select(Payment).where(Payment.txn_id == txn.txn_id))
             )
-            has_unsettled_split = len(payments) > 1 and any(
-                p.status != PaymentStatus.PAID for p in payments
-            )
-            has_awaiting_choice = any(
-                p.aggregator_ref == "AWAITING-CHOICE" and p.status != PaymentStatus.PAID
-                for p in payments
-            )
-            if has_unsettled_split or has_awaiting_choice:
+            if any(p.status != PaymentStatus.PAID for p in payments):
                 active_open_txn = txn
                 active_payments = payments
                 break
@@ -977,6 +937,7 @@ async def get_table_cart(
                         DeviceCartLineRead(
                             item_id=menu_item.item_id,
                             name=item_name(menu_item),
+                            image_filename=menu_item.image_filename,
                             quantity=line.quantity,
                             unit_price=line.unit_price,
                             subtotal=line.subtotal,
@@ -995,6 +956,7 @@ async def get_table_cart(
                             DeviceCartLineRead(
                                 item_id=menu_item.item_id,
                                 name=item_name(menu_item),
+                                image_filename=menu_item.image_filename,
                                 quantity=qty,
                                 unit_price=menu_item.price,
                                 subtotal=line_sub,
@@ -1046,6 +1008,7 @@ async def get_table_cart(
                 DeviceCartLineRead(
                     item_id=menu_item.item_id,
                     name=item_name(menu_item),
+                    image_filename=menu_item.image_filename,
                     quantity=qty,
                     unit_price=menu_item.price,
                     subtotal=line_sub,

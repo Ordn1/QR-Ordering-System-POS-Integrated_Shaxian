@@ -10,10 +10,12 @@ export const settlePayment = (txnId, settlement) =>
 
 export const latestOrders = (sessionId) => api.get(`/orders/${sessionId}/latest`);
 
-export const verifyPriorityId = (txnId) => api.post(`/queue/${txnId}/verify-id`);
-
-export const revokePriorityDiscount = (txnId) =>
-  api.post(`/queue/${txnId}/revoke-discount`);
+export const listCashierTickets = () => api.get('/queue/cashier');
+export const checkDiscount = (txn, log_id, outcome) =>
+  api.post(`/queue/${txn}/verification`, { log_id, outcome });
+export const rejectReference = (txn, share) =>
+  api.post(`/queue/${txn}/shares/${share.payment_id}/reject`,
+    { method: 'merchant_qr', reference: share.merchant_reference });
 
 export const listAssistance = () => api.get('/queue/assistance');
 

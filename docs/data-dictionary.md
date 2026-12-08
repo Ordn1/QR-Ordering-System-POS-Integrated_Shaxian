@@ -54,6 +54,7 @@ Menu category records and the order their tabs appear in. Referenced by menu_ite
 | `name_bis` | VARCHAR(40) | No | — | — |
 | `display_order` | SMALLINT | No | 0 | — |
 | `is_active` | BOOLEAN | No | true | — |
+| `is_archived` | BOOLEAN | No | false | — |
 
 Check constraints:
 
@@ -94,7 +95,7 @@ Check constraints:
 
 ## Table 13. Sessions
 
-One ordering interaction from QR scan to checkout. Anchors transactions, devices, analytics and priority declarations. Demographic fields are populated by direct user input, never by a camera. end_reason records why it closed: every order paid, idle or long-settled timeout, a new diner starting over at the table, or a staff reset.
+One ordering interaction from QR scan to checkout. Anchors transactions, devices, analytics and priority declarations. Demographic fields are populated by direct user input, never by a camera. end_reason records why it closed: staff turnover or an empty, idle session timeout; historical reasons remain readable.
 
 | Field Name | Data Type | Null | Default | Constraint |
 |---|---|---|---|---|
@@ -219,11 +220,13 @@ One or more payment records per transaction, supporting both single-payer orders
 | `payment_id` | BIGINT | No | — | PK |
 | `txn_id` | BIGINT | No | — | FK → transactions |
 | `device_id` | BIGINT | Yes | — | FK → session_devices |
-| `method` | ENUM (online / cashier) | No | — | — |
+| `method` | ENUM (online / cashier / merchant_qr) | No | — | — |
 | `amount` | NUMERIC(10,2) | No | — | — |
 | `discount_applied` | NUMERIC(10,2) | No | 0 | — |
+| `confirmed_by` | VARCHAR(8) | Yes | — | Verifying staff account |
+| `merchant_reference` | VARCHAR(64) | Yes | — | Unique across settled wallet shares |
 | `aggregator_ref` | VARCHAR(50) | Yes | — | — |
-| `status` | ENUM (pending / paid / failed) | No | 'pending' | — |
+| `status` | ENUM (pending / paid / failed / pending_verification) | No | 'pending' | — |
 | `print_status` | ENUM (success / failed) | Yes | — | — |
 | `paid_at` | TIMESTAMPTZ | Yes | — | — |
 | `tender` | ENUM (cash / gcash / card) | Yes | — | — |
@@ -262,14 +265,14 @@ Every interaction event from the React client. Primary source for the confusion-
 |---|---|---|---|---|
 | `event_id` | BIGINT | No | — | PK |
 | `session_id` | BIGINT | No | — | FK → sessions |
-| `event_type` | ENUM (dwell_timeout / back_navigation / cart_abandon / category_revisit / recommendation_shown / recommendation_accepted / recommendation_dismissed / zoom_detected / missed_tap / assist_offered / assist_accepted / assist_declined / display_changed / crew_called) | No | — | — |
+| `event_type` | ENUM (dwell_timeout / back_navigation / cart_abandon / category_revisit / recommendation_shown / recommendation_accepted / recommendation_dismissed / zoom_detected / missed_tap / assist_offered / assist_accepted / assist_declined / display_changed / crew_called / recommendation_trigger) | No | — | — |
 | `screen_id` | VARCHAR(40) | Yes | — | — |
 | `occurred_at` | TIMESTAMPTZ | No | now() | — |
 | `metadata` | JSONB | Yes | — | — |
 
 ## Table 21. Priority_verification_log
 
-One row per phone that declares priority status. A senior or PWD discount stays provisional until the cashier checks the ID: a verified check records the last four digits, cardholder and issuing LGU; a rejected check clears discount_eligible. Contains no image or biometric data.
+One row per phone that declares priority status. The cashier visually checks the physical ID and records the outcome, staff member and time. Contains no image or biometric data.
 
 | Field Name | Data Type | Null | Default | Constraint |
 |---|---|---|---|---|
@@ -277,9 +280,6 @@ One row per phone that declares priority status. A senior or PWD discount stays 
 | `session_id` | BIGINT | No | — | FK → sessions, UNIQUE (session_id, device_id) |
 | `declared_status` | ENUM (standard / senior / pwd / pregnant) | No | — | — |
 | `id_presented` | BOOLEAN | No | false | — |
-| `id_last4` | CHAR(4) | Yes | — | — |
-| `cardholder_name` | VARCHAR(80) | Yes | — | — |
-| `issuing_lgu` | VARCHAR(50) | Yes | — | — |
 | `verified_by` | VARCHAR(8) | Yes | — | FK → staff_accounts |
 | `verified_at` | TIMESTAMPTZ | Yes | — | — |
 | `discount_eligible` | BOOLEAN | No | false | — |
@@ -288,7 +288,6 @@ One row per phone that declares priority status. A senior or PWD discount stays 
 Check constraints:
 
 - `CHECK ((declared_status <> 'standard'::priority_status_enum))`
-- `CHECK ((id_last4 ~ '^[0-9]{4}$'::text))`
 
 ## Table 22. Audit_log
 
@@ -332,12 +331,12 @@ All status columns are PostgreSQL enum types, not free-text VARCHAR.
 | Type | Values |
 |---|---|
 | `assistance_reason_enum` | asked / offered |
-| `event_type_enum` | dwell_timeout / back_navigation / cart_abandon / category_revisit / recommendation_shown / recommendation_accepted / recommendation_dismissed / zoom_detected / missed_tap / assist_offered / assist_accepted / assist_declined / display_changed / crew_called |
+| `event_type_enum` | dwell_timeout / back_navigation / cart_abandon / category_revisit / recommendation_shown / recommendation_accepted / recommendation_dismissed / zoom_detected / missed_tap / assist_offered / assist_accepted / assist_declined / display_changed / crew_called / recommendation_trigger |
 | `language_enum` | en / fil / bis |
 | `menu_size_enum` | grid / list / large |
 | `occupancy_status_enum` | vacant / occupied / reserved |
-| `payment_method_enum` | online / cashier |
-| `payment_status_enum` | pending / paid / failed |
+| `payment_method_enum` | online / cashier / merchant_qr |
+| `payment_status_enum` | pending / paid / failed / pending_verification |
 | `print_status_enum` | success / failed |
 | `priority_status_enum` | standard / senior / pwd / pregnant |
 | `session_end_reason_enum` | completed / timeout / new_customer_override / staff_reset |

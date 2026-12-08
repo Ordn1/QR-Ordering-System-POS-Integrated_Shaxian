@@ -9,7 +9,7 @@ from app.schemas.fields import CONTROL_ID, SmallNonNegative, sized
 Signal = Literal["dwell", "back", "abandon", "revisit", "zoom", "missed_tap"]
 Offer = Literal["display", "taps", "crew"]
 
-SERVER_ONLY = {EventType.DISPLAY_CHANGED, EventType.CREW_CALLED}
+SERVER_ONLY = {EventType.RECOMMENDATION_TRIGGER, EventType.DISPLAY_CHANGED, EventType.CREW_CALLED}
 REQUIRED_DETAIL: dict[EventType, tuple[str, ...]] = {
     EventType.ZOOM_DETECTED: ("zoom_scale",),
     EventType.MISSED_TAP: ("target",),
@@ -20,6 +20,8 @@ REQUIRED_DETAIL: dict[EventType, tuple[str, ...]] = {
 
 
 class RecommendationRequest(BaseModel):
+    signals: set[Literal["dwell", "back", "abandon", "revisit"]] = Field(min_length=2)
+    dismissed: bool = False
     cart: list[str] = Field(default_factory=list, max_length=50)
     language: Language = Language.EN
 
@@ -34,6 +36,7 @@ class Suggestion(BaseModel):
 
 
 class RecommendationResponse(BaseModel):
+    offer_assistance: bool = False
     segment: str
     suggestions: list[Suggestion]
 

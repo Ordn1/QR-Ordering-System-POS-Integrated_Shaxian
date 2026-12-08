@@ -1,47 +1,33 @@
-import {
-  CheckCircle2,
-  Printer,
-  QrCode,
-  RefreshCw,
-  RotateCcw,
-  Search,
-  ShieldCheck,
-  ShoppingBag,
-  Trash2,
-} from 'lucide-react';
+import { CheckCircle2, QrCode, RefreshCw, RotateCcw, Search, ShieldCheck, ShoppingBag, Trash2 } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { Link, useLocation } from 'react-router-dom';
 
-import { listCategories } from '../../api/menu';
-import {
-  createPosOrder,
-  fetchBridgeStatus,
-  fetchTransmissions,
-  listRegisterItems,
-  transmit,
-} from '../../api/pos';
-import * as queueApi from '../../api/queue';
+import { listCategories, listStaffItems } from '../../api/menu';
+import { createPosOrder, quotePos } from '../../api/pos';
+import { listCashierTickets } from '../../api/queue';
 import { listTables } from '../../api/tables';
-import RegisterReceipt from '../../components/admin/RegisterReceipt';
 import Badge from '../../components/shared/Badge';
 import Button from '../../components/shared/Button';
 import Card from '../../components/shared/Card';
-import DataTable from '../../components/shared/DataTable';
+import DishPlaceholder from '../../components/shared/DishPlaceholder';
 import Modal from '../../components/shared/Modal';
-import Pagination from '../../components/shared/Pagination';
 import RegisterCode from '../../components/shared/RegisterCode';
 import SelectField from '../../components/shared/SelectField';
-import usePagination from '../../hooks/usePagination';
-import { useWebSocket } from '../../hooks/useWebSocket';
 import AssistanceAlerts from '../../components/staff/AssistanceAlerts';
-import CashierConfirmModal from '../../components/staff/CashierConfirmModal';
 import RegisterCodeList from '../../components/staff/RegisterCodeList';
 import TenderPicker from '../../components/staff/TenderPicker';
-import { peso, queueLabel, shortDate } from '../../lib/format';
-import { menuImageUrl } from '../../lib/menuImage';
+import { useMenuPhoto } from '../../hooks/useMenuPhoto';
+import { useWebSocket } from '../../hooks/useWebSocket';
+import { peso, queueLabel } from '../../lib/format';
 import { tenderReady } from '../../lib/tender';
 import { toast } from '../../store/toastStore';
-import DishPlaceholder from '../../components/shared/DishPlaceholder';
+import { CashierTicketPayment } from '../staff/CashierPage';
+
+function DishPhoto({ filename }) {
+  const photo = useMenuPhoto(filename);
+  return photo.src ? <img {...photo} alt="" /> : <DishPlaceholder />;
+}
 
 const PRIORITY_OPTIONS = [
   { value: 'standard', label: 'Standard (12% VAT)' },
@@ -50,25 +36,11 @@ const PRIORITY_OPTIONS = [
   { value: 'pregnant', label: 'Pregnant (Priority)' },
 ];
 
-function roundCentavo(val) {
-  return Math.round((val + Number.EPSILON) * 100) / 100;
-}
-
-function parseQueueCode(raw) {
-  const cleaned = String(raw || '')
-    .trim()
-    .toUpperCase()
-    .replace(/^Q-?/, '');
-  const parsed = Number.parseInt(cleaned, 10);
-  return Number.isFinite(parsed) ? parsed : null;
-}
-
 export default function PosPage() {
   const { t } = useTranslation();
-  const [activeTab, setActiveTab] = useState('register');
-  const [status, setStatus] = useState(null);
-  const [rows, setRows] = useState([]);
-  const [queueEntries, setQueueEntries] = useState([]);
+  const { pathname } = useLocation();
+  const cashier = pathname.startsWith('/admin/') ? '/admin/cashier' : '/staff/cashier';
+  const [pendingQrOrders, setPendingQrOrders] = useState([]);
   const [categories, setCategories] = useState([]);
   const [menuItems, setMenuItems] = useState([]);
   const [tables, setTables] = useState([]);
@@ -78,156 +50,75 @@ export default function PosPage() {
 
   const [queueCodeInput, setQueueCodeInput] = useState('');
   const [recalledTxnId, setRecalledTxnId] = useState(null);
-  const [settling, setSettling] = useState(null);
+  const [settling, setSettling] = useState(false);
 
-  const [tableId, setTableId] = useState('TBL-0001');
+  const [tableId, setTableId] = useState('');
   const [priorityStatus, setPriorityStatus] = useState('standard');
   const [walkInIdConfirmed, setWalkInIdConfirmed] = useState(false);
   const [posCart, setPosCart] = useState([]);
   const [walkInTender, setWalkInTender] = useState('cash');
   const [cashTendered, setCashTendered] = useState(null);
   const [submittingOrder, setSubmittingOrder] = useState(false);
-  const [issuedReceipt, setIssuedReceipt] = useState(null);
+  const [priced, setPriced] = useState(null);
 
-  const [loading, setLoading] = useState(true);
-  const [inspecting, setInspecting] = useState(null);
-  const [retryingId, setRetryingId] = useState(null);
-  const paged = usePagination(rows);
+  const loadTickets = useCallback(() => listCashierTickets().then(setPendingQrOrders)
+    .catch((error) => toast.error(error.message)), []);
+  const loadCatalog = useCallback(() => Promise.all([listCategories(), listStaffItems(), listTables()])
+    .then(([groups, items, catalog]) => {
+      setCategories(groups.filter((group) => group.is_active));
+      setMenuItems(items.filter((item) => item.is_available));
+      const active = catalog.tables.filter((table) => table.is_active);
+      setTables(active);
+      setTableId((current) => active.some((table) => table.table_id === current)
+        ? current : active[0]?.table_id ?? '');
+    }).catch((error) => toast.error(error.message)), []);
 
-  const load = useCallback(
-    () =>
-      Promise.all([
-        fetchBridgeStatus(),
-        fetchTransmissions(),
-        queueApi.listQueue(),
-        listCategories(),
-        listRegisterItems(),
-        listTables(),
-      ])
-        .then(([nextStatus, nextRows, nextQueue, nextCats, nextItems, tableCatalog]) => {
-          setStatus(nextStatus);
-          setRows(nextRows);
-          setQueueEntries(nextQueue);
-          setCategories(nextCats.filter((c) => c.is_active));
-          setMenuItems(nextItems.filter((i) => i.is_available));
-          const activeTables = tableCatalog?.tables ?? [];
-          setTables(activeTables);
-          if (activeTables.length > 0) {
-            setTableId((curr) => curr || activeTables[0].table_id);
-          }
-        })
-        .catch((error) => toast.error(error.message))
-        .finally(() => setLoading(false)),
-    [],
-  );
+  useEffect(() => { loadCatalog(); loadTickets(); }, [loadCatalog, loadTickets]);
+  useWebSocket('/ws/cashier', loadTickets);
 
-  useEffect(() => {
-    load();
-  }, [load]);
-
-  useWebSocket(
-    '/ws/kitchen',
-    useCallback((payload) => payload?.type !== 'assistance_changed' && load(), [load]),
-  );
-
-  const pendingQrOrders = useMemo(
-    () =>
-      queueEntries
-        .filter((entry) => entry.payment_status !== 'paid')
-        .sort((a, b) => Number(a.queue_number) - Number(b.queue_number)),
-    [queueEntries],
-  );
-
-  const recalledOrder = useMemo(
-    () =>
-      recalledTxnId !== null
-        ? queueEntries.find((entry) => entry.txn_id === recalledTxnId) ?? null
-        : null,
-    [queueEntries, recalledTxnId],
-  );
-
-  const recalledDue = recalledOrder
-    ? Number(recalledOrder.unpaid_amount) > 0
-      ? Number(recalledOrder.unpaid_amount)
-      : Number(recalledOrder.net_amount ?? 0)
-    : 0;
-  const claimDevices = new Set(
-    (recalledOrder?.pending_verifications ?? []).map((claim) => claim.device_id),
-  );
-  const recalledDiscounted = (item) => claimDevices.has(item.device_id) || item.is_discounted;
+  const recalledOrder = pendingQrOrders.find((order) => order.txn_id === recalledTxnId);
+  const recalledDue = Number(recalledOrder?.unpaid_amount ?? 0);
+  const recalledDiscounted = (item) => item.is_discounted;
 
   function selectRecalledOrder(entry) {
+    setSettling(false);
     setRecalledTxnId(entry.txn_id);
     setQueueCodeInput(queueLabel(entry.queue_number));
   }
 
   function handleRecallSubmit(event) {
-    if (event) {
-      event.preventDefault();
-    }
-    const targetNum = parseQueueCode(queueCodeInput);
-    if (targetNum === null) {
-      toast.error('Enter a valid Queue Number (for example: Q-049 or 49).');
-      return;
-    }
-    const matches = queueEntries.filter(
-      (entry) => Number(entry.queue_number) === targetNum,
-    );
-    const match =
-      matches.find((entry) => entry.payment_status !== 'paid') ?? matches[0];
-    if (!match) {
-      toast.error(`Queue order ${queueLabel(targetNum)} was not found in the active queue.`);
-      return;
-    }
-    selectRecalledOrder(match);
-    toast.success(
-      `Loaded QR Order ${queueLabel(match.queue_number)} (Table ${match.table_number}) into POS Register.`,
-    );
+    event.preventDefault();
+    const code = queueCodeInput.trim().match(/^(?:Q-?)?(\d+)$/i);
+    const matches = code ? pendingQrOrders.filter((entry) => entry.queue_number === Number(code[1])) : [];
+    if (matches.length === 1) selectRecalledOrder(matches[0]);
+    else toast.error(matches.length ? 'Select the ticket for the correct table.' : t('ticket.empty'));
   }
 
   function switchToWalkInMode() {
     setRecalledTxnId(null);
     setQueueCodeInput('');
-    setCashTendered(null);
-    setWalkInIdConfirmed(false);
+    setSettling(false);
   }
 
   const walkInDiscounted = priorityStatus === 'senior' || priorityStatus === 'pwd';
+  const payload = useMemo(() => ({
+    items: posCart.map(({ item_id, quantity }) => ({ item_id, quantity })),
+    declared_priority_status: priorityStatus,
+  }), [posCart, priorityStatus]);
 
-  const walkInTotals = useMemo(() => {
-    let gross = 0;
-    let vatable = 0;
-    let vatExempt = 0;
-    let vat = 0;
-    let discount = 0;
-    let net = 0;
-    let count = 0;
+  useEffect(() => {
+    if (!payload.items.length) return;
+    let active = true;
+    quotePos(payload).then((totals) => { if (active) setPriced({ payload, totals }); })
+      .catch((error) => { if (active) toast.error(error.message); });
+    return () => { active = false; };
+  }, [payload]);
 
-    for (const line of posCart) {
-      const lineGross = roundCentavo(Number(line.price) * line.quantity);
-      count += line.quantity;
-      gross = roundCentavo(gross + lineGross);
-
-      if (walkInDiscounted) {
-        const lineExempt = roundCentavo(lineGross / 1.12);
-        const lineDisc = roundCentavo(lineExempt * 0.2);
-        const lineNet = roundCentavo(lineExempt - lineDisc);
-        vatExempt = roundCentavo(vatExempt + lineExempt);
-        discount = roundCentavo(discount + lineDisc);
-        net = roundCentavo(net + lineNet);
-      } else {
-        const lineVatable = roundCentavo(lineGross / 1.12);
-        const lineVat = roundCentavo(lineGross - lineVatable);
-        vatable = roundCentavo(vatable + lineVatable);
-        vat = roundCentavo(vat + lineVat);
-        net = roundCentavo(net + lineGross);
-      }
-    }
-    return { gross, vatable, vatExempt, vat, discount, net, count };
-  }, [posCart, walkInDiscounted]);
-
-  const walkInCash = cashTendered ?? walkInTotals.net.toFixed(2);
-  const walkInReady = tenderReady(walkInTender, walkInCash, walkInTotals.net);
+  const totals = priced?.payload === payload ? priced.totals : null;
+  const due = Number(totals?.net_amount ?? 0);
+  const walkInCash = cashTendered ?? '';
+  const walkInReady = totals && tableId && (!walkInDiscounted || walkInIdConfirmed)
+    && tenderReady(walkInTender, walkInCash, due);
 
   function addToPosCart(item) {
     if (recalledOrder) {
@@ -278,64 +169,23 @@ export default function PosPage() {
     setWalkInIdConfirmed(false);
   }
 
-  function handleSettled() {
-    switchToWalkInMode();
-    load();
-  }
-
   async function handlePunchCounterOrder() {
-    if (posCart.length === 0) {
-      toast.error('Add at least one dish to the POS ticket first.');
-      return;
-    }
-    if (walkInDiscounted && !walkInIdConfirmed) {
-      toast.error('Check the physical Senior/PWD ID card and tap "Confirm ID is Legit" first.');
-      return;
-    }
-    if (!walkInReady) {
-      toast.error(`Enter cash tendered of at least ${peso(walkInTotals.net)}.`);
-      return;
-    }
-
+    if (!walkInReady || submittingOrder) return;
     setSubmittingOrder(true);
     try {
       const result = await createPosOrder({
-        table_id: tableId,
-        declared_priority_status: priorityStatus,
-        id_confirmed: walkInDiscounted && walkInIdConfirmed,
-        tender: walkInTender,
-        cash_tendered: walkInTender === 'cash' ? Number(walkInCash).toFixed(2) : null,
-        items: posCart.map((line) => ({
-          item_id: line.item_id,
-          quantity: line.quantity,
-        })),
+        ...payload, table_id: tableId, expected_total: totals.net_amount,
+        tender: walkInTender, id_confirmed: walkInDiscounted && walkInIdConfirmed,
+        cash_tendered: walkInTender === 'cash' ? walkInCash : null,
       });
-      toast.success(t('pos.punched', { queue: queueLabel(result.queue_number) }));
-      setIssuedReceipt(result);
+      toast.success(t('pos.recorded', { code: queueLabel(result.queue_number), table: result.table_number }));
       clearPosTicket();
-      await load();
     } catch (error) {
       toast.error(error.message);
+      const next = await quotePos(payload).catch(() => null);
+      setPriced(next ? { payload, totals: next } : null);
     } finally {
       setSubmittingOrder(false);
-    }
-  }
-
-  async function handleRetransmit(row) {
-    if (!row.txn_id) {
-      return;
-    }
-    setRetryingId(row.audit_id);
-    try {
-      const result = await transmit(row.txn_id);
-      await load();
-      toast.success(
-        `Re-sent ${queueLabel(row.queue_number)} to POS (${result.receipt_no ?? result.status}).`,
-      );
-    } catch (error) {
-      toast.error(error.message);
-    } finally {
-      setRetryingId(null);
     }
   }
 
@@ -352,78 +202,9 @@ export default function PosPage() {
     });
   }, [menuItems, selectedCat, searchQuery]);
 
-  const columns = [
-    {
-      key: 'queue',
-      header: t('pos.queue'),
-      render: (row) => (row.queue_number ? queueLabel(row.queue_number) : '—'),
-    },
-    {
-      key: 'table',
-      header: t('admin.colTable'),
-      render: (row) => row.table_number ?? '—',
-    },
-    {
-      key: 'status',
-      header: t('common.status'),
-      render: (row) => (
-        <Badge
-          value={row.status === 'acknowledged' ? 'available' : 'sold out'}
-          label={t(`pos.status_${row.status}`)}
-        />
-      ),
-    },
-    {
-      key: 'receipt',
-      header: t('pos.receiptNo'),
-      render: (row) => row.receipt_no ?? '—',
-    },
-    {
-      key: 'bytes',
-      header: t('pos.payloadSize'),
-      align: 'right',
-      render: (row) => `${row.payload_bytes} B`,
-    },
-    {
-      key: 'latency',
-      header: t('pos.latency'),
-      align: 'right',
-      render: (row) => `${row.latency_ms} ms`,
-    },
-    {
-      key: 'attempts',
-      header: t('pos.attempts'),
-      align: 'right',
-      render: (row) => row.attempts,
-    },
-    { key: 'when', header: t('pos.sentAt'), render: (row) => shortDate(row.occurred_at) },
-    {
-      key: 'actions',
-      header: t('common.actions'),
-      render: (row) => (
-        <div className="table-row-actions">
-          <Button variant="wide-view" onClick={() => setInspecting(row)}>
-            {t('pos.viewPayload')}
-          </Button>
-          {row.txn_id ? (
-            <Button
-              variant="secondary"
-              loading={retryingId === row.audit_id}
-              onClick={() => handleRetransmit(row)}
-            >
-              Re-send
-            </Button>
-          ) : null}
-        </div>
-      ),
-    },
-  ];
-
-  const latest = rows.find((row) => row.status === 'acknowledged') ?? null;
-
   return (
     <main
-      className="content-area"
+      className="content-area pos-terminal"
       style={{
         maxWidth: '100%',
         width: '100%',
@@ -450,19 +231,8 @@ export default function PosPage() {
             />
             <span>{t('pos.showBarcodes')}</span>
           </label>
-          <Button
-            variant={activeTab === 'register' ? 'primary' : 'secondary'}
-            onClick={() => setActiveTab('register')}
-          >
-            POS Terminal ({pendingQrOrders.length} QR Unpaid)
-          </Button>
-          <Button
-            variant={activeTab === 'log' ? 'primary' : 'secondary'}
-            onClick={() => setActiveTab('log')}
-          >
-            {t('pos.logTab', { count: rows.length })}
-          </Button>
-          <Button variant="secondary" icon={RefreshCw} onClick={load}>
+          <Link className="secondary-btn" to={cashier}>{t('pos.qrOrders')} ({pendingQrOrders.length})</Link>
+          <Button variant="secondary" icon={RefreshCw} onClick={() => { loadCatalog(); loadTickets(); }}>
             {t('pos.refresh')}
           </Button>
         </div>
@@ -470,7 +240,6 @@ export default function PosPage() {
 
       <AssistanceAlerts />
 
-      {activeTab === 'register' ? (
         <div className="stack-4">
           <section
             style={{
@@ -478,7 +247,7 @@ export default function PosPage() {
               border: '1px solid var(--border-strong)',
               padding: 'var(--space-3) var(--space-4)',
               display: 'grid',
-              gridTemplateColumns: 'minmax(320px, 460px) 1fr',
+              gridTemplateColumns: 'var(--pos-recall-columns)',
               gap: 'var(--space-4)',
               alignItems: 'center',
             }}
@@ -491,7 +260,7 @@ export default function PosPage() {
               >
                 Recall Customer QR Order by Queue Code
               </label>
-              <div style={{ display: 'flex', gap: 'var(--space-2)', alignItems: 'stretch' }}>
+              <div style={{ display: 'flex', flexWrap: 'wrap', gap: 'var(--space-2)', alignItems: 'stretch' }}>
                 <input
                   id="pos-qr-recall-input"
                   type="text"
@@ -570,7 +339,7 @@ export default function PosPage() {
           <div
             style={{
               display: 'grid',
-              gridTemplateColumns: 'minmax(0, 1fr) 460px',
+              gridTemplateColumns: 'var(--pos-terminal-columns)',
               gap: 'var(--space-4)',
               alignItems: 'start',
             }}
@@ -606,7 +375,7 @@ export default function PosPage() {
               <div
                 style={{
                   display: 'grid',
-                  gridTemplateColumns: 'minmax(220px, 320px) 1fr',
+                  gridTemplateColumns: 'var(--pos-catalog-columns)',
                   gap: 'var(--space-3)',
                   alignItems: 'center',
                   marginBottom: 'var(--space-3)',
@@ -653,17 +422,17 @@ export default function PosPage() {
               <div
                 style={{
                   display: 'grid',
-                  gridTemplateColumns: 'repeat(auto-fill, minmax(185px, 1fr))',
+                  gridTemplateColumns: 'repeat(auto-fill, minmax(min(100%, 185px), 1fr))',
                   gap: 'var(--space-3)',
                 }}
               >
                 {filteredMenu.map((item) => {
-                  const src = menuImageUrl(item.image_filename);
                   const inTicket = posCart.find((l) => l.item_id === item.item_id);
                   return (
                     <button
                       key={item.item_id}
                       type="button"
+                      disabled={submittingOrder || Boolean(recalledOrder)}
                       onClick={() => addToPosCart(item)}
                       style={{
                         display: 'flex',
@@ -679,7 +448,7 @@ export default function PosPage() {
                         opacity: recalledOrder ? 0.6 : 1,
                       }}
                     >
-                      <div
+                      <div className="pos-dish-photo"
                         style={{
                           width: '100%',
                           height: '110px',
@@ -690,15 +459,7 @@ export default function PosPage() {
                           overflow: 'hidden',
                         }}
                       >
-                        {src ? (
-                          <img
-                            src={src}
-                            alt=""
-                            style={{ width: '100%', height: '100%', objectFit: 'cover' }}
-                          />
-                        ) : (
-                          <DishPlaceholder />
-                        )}
+                        <DishPhoto filename={item.image_filename} />
                       </div>
                       <div
                         style={{
@@ -733,7 +494,7 @@ export default function PosPage() {
               </div>
             </Card>
 
-            <div style={{ position: 'sticky', top: 'calc(var(--h-navbar, 64px) + var(--space-3))' }}>
+            <div style={{ position: 'var(--pos-ticket-position, sticky)', top: 'calc(var(--h-navbar, 64px) + var(--space-3))' }}>
               <Card
                 title={
                   recalledOrder
@@ -742,7 +503,7 @@ export default function PosPage() {
                 }
               >
                 {recalledOrder ? (
-                  <div className="stack-3">
+                  <div className="stack-4">
                     <div
                       style={{
                         padding: 'var(--space-3)',
@@ -759,6 +520,7 @@ export default function PosPage() {
                         <div
                           style={{
                             display: 'flex',
+                            flexWrap: 'wrap',
                             alignItems: 'center',
                             gap: 'var(--space-2)',
                             marginTop: '4px',
@@ -769,7 +531,7 @@ export default function PosPage() {
                           </strong>
                           <span>· Table {recalledOrder.table_number}</span>
                           <Badge value={recalledOrder.declared_priority_status} />
-                          <Badge value={recalledOrder.payment_status} />
+                          <Badge domain="payment" value={recalledOrder.payment_status} label={t('status.pay_' + recalledOrder.payment_status)} />
                         </div>
                       </div>
                       <Button variant="secondary" onClick={switchToWalkInMode}>
@@ -851,7 +613,7 @@ export default function PosPage() {
                         <Button
                           variant="checkout"
                           icon={ShoppingBag}
-                          onClick={() => setSettling(recalledOrder)}
+                          onClick={() => setSettling(true)}
                         >
                           {t('pos.settleOrder', { amount: peso(recalledDue) })}
                         </Button>
@@ -859,7 +621,7 @@ export default function PosPage() {
                     )}
                   </div>
                 ) : (
-                  <div className="stack-3">
+                  <fieldset disabled={submittingOrder} className="stack-4 pos-ticket-fields">
                     <div
                       style={{
                         display: 'grid',
@@ -946,7 +708,7 @@ export default function PosPage() {
                           marginBottom: 'var(--space-2)',
                         }}
                       >
-                        <strong>Ticket Items ({walkInTotals.count})</strong>
+                        <strong>Ticket Items ({posCart.reduce((count, line) => count + line.quantity, 0)})</strong>
                         {posCart.length > 0 ? (
                           <Button variant="ghost" icon={Trash2} onClick={clearPosTicket}>
                             Clear
@@ -1008,40 +770,40 @@ export default function PosPage() {
                     <dl className="receipt-totals">
                       <div className="receipt-total-row">
                         <dt>{t('checkout.gross')}</dt>
-                        <dd className="numeric">{peso(walkInTotals.gross)}</dd>
+                        <dd className="numeric">{peso(totals?.gross_amount ?? 0)}</dd>
                       </div>
                       {walkInDiscounted ? (
                         <>
                           <div className="receipt-total-row">
                             <dt>{t('checkout.vatExempt')}</dt>
-                            <dd className="numeric">{peso(walkInTotals.vatExempt)}</dd>
+                            <dd className="numeric">{peso(totals?.vat_exempt_sales ?? 0)}</dd>
                           </div>
                           <div className="receipt-total-row receipt-discount-row">
                             <dt>{t('checkout.discount')}</dt>
-                            <dd className="numeric">−{peso(walkInTotals.discount)}</dd>
+                            <dd className="numeric">−{peso(totals?.discount_amount ?? 0)}</dd>
                           </div>
                         </>
                       ) : (
                         <>
                           <div className="receipt-total-row">
                             <dt>{t('checkout.vatable')}</dt>
-                            <dd className="numeric">{peso(walkInTotals.vatable)}</dd>
+                            <dd className="numeric">{peso(totals?.vatable_sales ?? 0)}</dd>
                           </div>
                           <div className="receipt-total-row">
                             <dt>{t('checkout.vat')}</dt>
-                            <dd className="numeric">{peso(walkInTotals.vat)}</dd>
+                            <dd className="numeric">{peso(totals?.vat_amount ?? 0)}</dd>
                           </div>
                         </>
                       )}
                       <div className="receipt-total-row receipt-net-row">
                         <dt className="receipt-net">{t('checkout.net')}</dt>
-                        <dd className="numeric receipt-net">{peso(walkInTotals.net)}</dd>
+                        <dd className="numeric receipt-net">{peso(due)}</dd>
                       </div>
                     </dl>
 
-                    {walkInTotals.net > 0 ? (
+                    {due > 0 ? (
                       <TenderPicker
-                        due={walkInTotals.net}
+                        due={due}
                         tender={walkInTender}
                         cash={walkInCash}
                         onTenderChange={setWalkInTender}
@@ -1056,120 +818,22 @@ export default function PosPage() {
                       disabled={posCart.length === 0 || !walkInReady}
                       onClick={handlePunchCounterOrder}
                     >
-                      {t('pos.punchOrder', { amount: peso(walkInTotals.net) })}
+                      {t('pos.punchOrder', { amount: peso(due) })}
                     </Button>
-                  </div>
+                  </fieldset>
                 )}
               </Card>
             </div>
           </div>
         </div>
-      ) : null}
-
-      {activeTab === 'log' ? (
-        <>
-          {status ? (
-            <div className="pos-status">
-              <div className="pos-status-item">
-                <span className="eyebrow">{t('pos.endpoint')}</span>
-                <span className="pos-status-value">{status.endpoint}</span>
-              </div>
-              <div className="pos-status-item">
-                <span className="eyebrow">{t('pos.terminal')}</span>
-                <span className="pos-status-value">
-                  {status.store_code} · {status.terminal_code}
-                </span>
-              </div>
-              <div className="pos-status-item">
-                <span className="eyebrow">{t('pos.acknowledged')}</span>
-                <span className="pos-status-value numeric">
-                  {status.acknowledged} / {status.total}
-                </span>
-              </div>
-              <div className="pos-status-item">
-                <span className="eyebrow">{t('pos.avgLatency')}</span>
-                <span className="pos-status-value numeric">{status.average_latency_ms} ms</span>
-              </div>
-            </div>
-          ) : null}
-
-          <Card title={t('pos.registerTitle')}>
-            <RegisterReceipt transmission={latest} showBarcodes={showBarcodes} />
-          </Card>
-
-          <div className="pos-log">
-            <Card title={t('pos.logTitle')}>
-              <div className="admin-table-scroll">
-                <DataTable
-                  columns={columns}
-                  rows={paged.slice}
-                  rowKey={(row) => row.audit_id}
-                  variant="compact"
-                  loading={loading}
-                  emptyMessage={t('pos.logEmpty')}
-                />
-              </div>
-              {loading ? null : (
-                <Pagination
-                  page={paged.page}
-                  pageCount={paged.pageCount}
-                  from={paged.from}
-                  to={paged.to}
-                  total={paged.total}
-                  onChange={paged.setPage}
-                />
-              )}
-            </Card>
-          </div>
-        </>
-      ) : null}
-
-      {issuedReceipt ? (
-        <Modal
-          title={t('pos.slipTitle', { receipt: issuedReceipt.receipt_no ?? '—' })}
-          size="small"
-          onClose={() => setIssuedReceipt(null)}
-          footer={
-            <>
-              <Button variant="secondary" icon={Printer} onClick={() => window.print()}>
-                {t('staff.printSlip')}
-              </Button>
-              <Button
-                variant="primary"
-                data-modal-cancel="true"
-                onClick={() => setIssuedReceipt(null)}
-              >
-                {t('common.done')}
-              </Button>
-            </>
-          }
-        >
-          <RegisterReceipt transmission={issuedReceipt} showBarcodes={showBarcodes} />
+      {settling && recalledOrder && (
+        <Modal title={t('staff.tableNumber', { number: recalledOrder.table_number }) + ' · ' + queueLabel(recalledOrder.queue_number)}
+          onClose={() => setSettling(false)}
+          footer={<Button variant="secondary" onClick={() => setSettling(false)}>{t('common.close')}</Button>}>
+          <p>{t('ticket.pos')}</p>
+          <CashierTicketPayment ticket={recalledOrder} onUpdate={loadTickets} />
         </Modal>
-      ) : null}
-
-      {settling ? (
-        <CashierConfirmModal
-          key={settling.txn_id}
-          entry={settling}
-          showBarcodes={showBarcodes}
-          onSettled={handleSettled}
-          onClose={() => setSettling(null)}
-        />
-      ) : null}
-
-      {inspecting ? (
-        <Modal
-          title={t('pos.payloadTitle', { queue: queueLabel(inspecting.queue_number) })}
-          size="large"
-          onClose={() => setInspecting(null)}
-        >
-          <pre className="pos-payload">{JSON.stringify(inspecting.payload, null, 2)}</pre>
-          {inspecting.detail ? (
-            <p className="pos-payload-error">{inspecting.detail}</p>
-          ) : null}
-        </Modal>
-      ) : null}
+      )}
     </main>
   );
 }

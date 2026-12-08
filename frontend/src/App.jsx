@@ -16,6 +16,7 @@ import CategoriesPage from './pages/admin/CategoriesPage';
 import DashboardPage from './pages/admin/DashboardPage';
 import MenuPage from './pages/admin/MenuPage';
 import PosPage from './pages/admin/PosPage';
+import CashierPage from './pages/staff/CashierPage';
 import StaffPage from './pages/admin/StaffPage';
 import TablesPage from './pages/admin/TablesPage';
 import TransactionsPage from './pages/admin/TransactionsPage';
@@ -36,12 +37,14 @@ const ADMIN_LINKS = [
   { to: '/admin/staff', labelKey: 'admin.staffTitle' },
   { to: '/admin/transactions', labelKey: 'admin.transactionsTitle' },
   { to: '/admin/verifications', labelKey: 'admin.verificationsTitle' },
-  { to: '/admin/pos', labelKey: 'admin.posTitle' },
+  { to: '/admin/cashier', labelKey: 'ticket.cashier' },
+  { to: '/admin/pos', labelKey: 'pos.nav' },
 ];
 
 const STAFF_LINKS = [
   { to: '/staff/queue', labelKey: 'staff.queueTitle' },
-  { to: '/staff/pos', labelKey: 'admin.posTitle' },
+  { to: '/staff/cashier', labelKey: 'ticket.cashier' },
+  { to: '/staff/pos', labelKey: 'pos.nav' },
   { to: '/staff/tables', labelKey: 'admin.tablesTitle' },
 ];
 
@@ -86,6 +89,7 @@ export default function App() {
               <Route path="staff" element={<StaffPage />} />
               <Route path="transactions" element={<TransactionsPage />} />
               <Route path="verifications" element={<VerificationsPage />} />
+              <Route path="cashier" element={<CashierPage />} />
               <Route path="pos" element={<PosPage />} />
             </Route>
           </Route>
@@ -101,6 +105,7 @@ export default function App() {
             >
               <Route index element={<Navigate to="/staff/queue" replace />} />
               <Route path="queue" element={<QueuePage />} />
+              <Route path="cashier" element={<CashierPage />} />
               <Route path="pos" element={<PosPage />} />
               <Route path="tables" element={<TablesPage />} />
               <Route path="account" element={<SignedInPage />} />

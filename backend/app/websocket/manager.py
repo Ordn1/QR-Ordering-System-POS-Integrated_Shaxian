@@ -8,6 +8,7 @@ class ConnectionManager:
     def __init__(self) -> None:
         self._tables: dict[int, set[WebSocket]] = defaultdict(set)
         self._kitchen: set[WebSocket] = set()
+        self.cashiers: set[WebSocket] = set()
         self._lock = asyncio.Lock()
 
     async def join_table(self, session_id: int, socket: WebSocket) -> None:
@@ -30,6 +31,9 @@ class ConnectionManager:
 
     async def to_table(self, session_id: int, payload: dict) -> None:
         await self._send(list(self._tables.get(session_id, ())), payload)
+
+    async def to_cashiers(self, payload: dict) -> None:
+        await self._send(list(self.cashiers), payload)
 
     async def to_kitchen(self, payload: dict) -> None:
         await self._send(list(self._kitchen), payload)

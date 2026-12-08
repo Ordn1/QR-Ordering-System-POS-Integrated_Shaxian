@@ -3,7 +3,6 @@ import {
   CheckCircle2,
   ChefHat,
   Clock,
-  CreditCard,
   Receipt,
   ShoppingBag,
   Sparkles,
@@ -103,20 +102,14 @@ export default function StatusPage() {
               ) : null}
               <span className="status-hero-eyebrow">{t('receipt.queueNumber')}</span>
               <h2 className="status-hero-number numeric">{queueLabel(order.queue_number)}</h2>
-              <Badge
-                value={isHeldSplit ? 'pending' : order.status}
-                domain={isHeldSplit ? 'payment' : undefined}
-                label={
-                  isHeldSplit
-                    ? `Awaiting Split Payment (${order.shares_paid}/${order.shares_total} paid)`
-                    : undefined
-                }
-              />
+              <Badge value={order.status} label={t(allPaid || !STEPS.includes(order.status)
+                ? 'status.' + order.status : 'status.pay_' + order.payment_status)} />
             </div>
 
             {STEPS.includes(order.status) ? (
               <OrderProgress
                 stage={stageOf(order)}
+                verifying={order.payment_status === 'pending_verification'}
                 ahead={allPaid && order.status === 'pending' && order.queue_position ? order.queue_position - 1 : 0}
                 queueLabel={queueLabel(order.queue_number)}
               />
@@ -127,7 +120,7 @@ export default function StatusPage() {
                 <div className="status-split-warning-header">
                   <AlertTriangle size={18} strokeWidth={2} />
                   <span className="status-split-warning-title">
-                    Order Held — Split Payment ({order.shares_paid}/{order.shares_total} settled)
+                    {t('ticket.sharesPaid', { paid: order.shares_paid, total: order.shares_total })}
                   </span>
                 </div>
 
@@ -137,9 +130,9 @@ export default function StatusPage() {
                       <li key={share.payment_id} className="status-split-share-row">
                         <span className="status-split-share-name">
                           {shareLabel(share, t)}
-                          {share.is_me ? ' (You)' : ''}
+                          {share.is_me ? ' · ' + t('people.me') : ''}
                         </span>
-                        <Badge value={share.status} domain="payment" />
+                        <Badge value={share.status} domain="payment" label={t('status.pay_' + share.status)} />
                         <span className="status-split-share-amount numeric">
                           {peso(share.amount)}
                         </span>
@@ -149,35 +142,10 @@ export default function StatusPage() {
                 ) : null}
 
                 <p className="status-split-warning-note">
-                  Order is held and will not enter kitchen preparation until all split payment shares are settled.
+                  {t('split.settleNote')}
                 </p>
 
                 <div className="status-split-actions">
-                  {order.my_share_unpaid ? (
-                    <Button
-                      variant="checkout"
-                      icon={CreditCard}
-                      onClick={() =>
-                        navigate(
-                          `/t/${qrToken}/checkout?scope=split&txn_id=${order.txn_id}`,
-                        )
-                      }
-                    >
-                      Pay my share · {peso(order.my_share_amount)}
-                    </Button>
-                  ) : null}
-                  {Number(order.unpaid_amount) > 0 ? (
-                    <Button
-                      variant="secondary"
-                      onClick={() =>
-                        navigate(
-                          `/t/${qrToken}/checkout?scope=table&txn_id=${order.txn_id}`,
-                        )
-                      }
-                    >
-                      Pay remaining balance · {peso(order.unpaid_amount)}
-                    </Button>
-                  ) : null}
                   <Button
                     variant="secondary"
                     icon={Receipt}
@@ -185,7 +153,7 @@ export default function StatusPage() {
                       navigate(`/t/${qrToken}/receipt?txn_id=${order.txn_id}`)
                     }
                   >
-                    View Receipt
+                    {t('ticket.title')}
                   </Button>
                 </div>
               </div>
@@ -194,8 +162,8 @@ export default function StatusPage() {
                 <div className="status-stepper-track" aria-hidden="true" />
                 <ol className="status-stepper-list">
                   {STEPS.map((stepName) => {
-                    const reached = STEPS.indexOf(order.status) >= STEPS.indexOf(stepName);
-                    const current = order.status === stepName;
+                    const reached = allPaid && STEPS.indexOf(order.status) >= STEPS.indexOf(stepName);
+                    const current = allPaid && order.status === stepName;
                     const stamp = current && stamped.has(`${order.txn_id}:${stepName}`);
                     const IconComponent = STEP_ICONS[stepName] || Clock;
 
@@ -245,7 +213,7 @@ export default function StatusPage() {
                     navigate(`/t/${qrToken}/receipt?txn_id=${order.txn_id}`)
                   }
                 >
-                  View Receipt
+                  {t('ticket.title')}
                 </Button>
               </div>
             ) : null}

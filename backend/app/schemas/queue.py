@@ -9,14 +9,9 @@ from app.models.enums import (
     PaymentStatus,
     PriorityStatus,
     SessionType,
-    Tender,
     TxnStatus,
 )
-from app.schemas.fields import ALPHA, ID_LAST4, sized
-from app.schemas.pos import TransmitResult
-
-CardholderName = sized(80, ALPHA)
-IssuingLgu = sized(50, ALPHA)
+from app.schemas.checkout import PaymentShareRead
 
 
 class PendingVerificationRead(BaseModel):
@@ -35,30 +30,22 @@ class PendingVerificationRead(BaseModel):
 
 
 class VerificationWrite(BaseModel):
-    """The cashier looked at the physical OSCA / PWD card and judged it legit or not.
-
-    The card details are optional; the staff member's confirmation is the record.
-    """
+    model_config = ConfigDict(extra="forbid")
 
     log_id: int = Field(ge=1)
     outcome: Literal["verified", "rejected"]
-    id_last4: str | None = Field(default=None, pattern=ID_LAST4)
-    cardholder_name: CardholderName | None = None
-    issuing_lgu: IssuingLgu | None = None
-
-
-class IdCheckWrite(BaseModel):
-    log_id: int = Field(ge=1)
-    discount_eligible: bool
-    id_last4: str | None = Field(default=None, pattern=ID_LAST4)
-    cardholder_name: CardholderName | None = None
-    issuing_lgu: IssuingLgu | None = None
 
 
 class SettlementWrite(BaseModel):
-    tender: Tender = Tender.CASH
-    cash_tendered: Decimal | None = Field(default=None, ge=0, max_digits=10, decimal_places=2)
-    checks: list[IdCheckWrite] = Field(default_factory=list)
+    payment_id: int = Field(ge=1)
+    tender: Literal["cash", "card", "merchant_qr"]
+    amount: Decimal = Field(gt=0, max_digits=10, decimal_places=2)
+    reference: str | None = Field(default=None, max_length=64)
+
+
+class CounterShareRead(PaymentShareRead):
+    merchant_reference: str | None = None
+    merchant_reference_is_suffix: bool = False
 
 
 class QueueItemRead(BaseModel):
@@ -76,15 +63,13 @@ class QueueEntryRead(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
     txn_id: int
-    queue_position: int
+    queue_position: int | None
     queue_number: int
     priority_skips_used: int
     is_priority: bool
     declared_priority_status: PriorityStatus
     id_verified: bool = False
-    id_last4: str | None = None
-    cardholder_name: str | None = None
-    issuing_lgu: str | None = None
+    shares: list[CounterShareRead] = Field(default_factory=list)
     session_type: SessionType
     table_number: int
     status: TxnStatus
@@ -132,11 +117,6 @@ class OrderStatusRead(BaseModel):
     queue_position: int | None
     net_amount: Decimal
     payment_status: PaymentStatus
-    receipt_no: str | None = None
-    tender: Tender | None = None
-    cash_tendered: Decimal | None = None
-    change_due: Decimal | None = None
-    transmission: TransmitResult | None = None
     shares_total: int = 0
     shares_paid: int = 0
     unpaid_amount: Decimal = Decimal("0.00")

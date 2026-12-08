@@ -19,7 +19,11 @@ from app.models.enums import (
 
 class Payment(Base):
     __tablename__ = "payments"
-    __table_args__ = (sa.CheckConstraint("amount > 0", name="chk_payments_amount_positive"),)
+    __table_args__ = (
+        sa.CheckConstraint("amount > 0", name="chk_payments_amount_positive"),
+        sa.Index("uq_payments_settled_reference", "merchant_reference", unique=True,
+                 postgresql_where=sa.text("status = 'paid' AND merchant_reference IS NOT NULL")),
+    )
 
     payment_id: Mapped[int] = mapped_column(
         sa.BigInteger,
@@ -42,6 +46,13 @@ class Payment(Base):
         sa.Numeric(10, 2),
         nullable=False,
         server_default=sa.text("0"),
+    )
+    merchant_reference: Mapped[str | None] = mapped_column(sa.String(64))
+    merchant_reference_is_suffix: Mapped[bool] = mapped_column(
+        sa.Boolean, nullable=False, server_default=sa.false()
+    )
+    confirmed_by: Mapped[str | None] = mapped_column(
+        sa.String(8), sa.ForeignKey("staff_accounts.staff_id")
     )
     aggregator_ref: Mapped[str | None] = mapped_column(sa.String(50))
     status: Mapped[PaymentStatus] = mapped_column(

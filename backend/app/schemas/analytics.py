@@ -28,9 +28,6 @@ class VerificationRow(BaseModel):
     session_id: int
     declared_status: str
     id_presented: bool
-    id_last4: str | None
-    cardholder_name: str | None
-    issuing_lgu: str | None
     verified_by: str | None
     verified_at: str | None
     discount_eligible: bool

@@ -56,9 +56,18 @@ async def publish_status(transaction: Transaction) -> None:
     await manager.to_kitchen(queue_changed_event())
 
 
-async def publish_new_order(transaction: Transaction) -> None:
-    await manager.to_kitchen(queue_changed_event())
+async def publish_submitted(transaction: Transaction, devices: set) -> None:
+    await manager.to_table(transaction.session_id, {"type": "order_submitted",
+                           "txn_id": transaction.txn_id, "device_ids": list(devices)})
+
+
+async def publish_payment(transaction: Transaction) -> None:
+    await manager.to_cashiers({"type": "payment_changed"})
     await manager.to_table(transaction.session_id, order_status_event(transaction))
+
+
+async def publish_kitchen_changed() -> None:
+    await manager.to_kitchen(queue_changed_event())
 
 
 async def publish_session_changed(session_id: int) -> None:

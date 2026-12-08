@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
-import { fetchVerificationDetail, fetchVerifications } from '../../api/analytics';
+import { fetchVerifications } from '../../api/analytics';
 import Badge from '../../components/shared/Badge';
 import Button from '../../components/shared/Button';
 import DataTable from '../../components/shared/DataTable';
@@ -17,7 +17,6 @@ export default function VerificationsPage() {
   const [rows, setRows] = useState([]);
   const [loading, setLoading] = useState(true);
   const [viewing, setViewing] = useState(null);
-  const [loadingDetailId, setLoadingDetailId] = useState(null);
   const paged = usePagination(rows);
 
   useEffect(() => {
@@ -26,18 +25,6 @@ export default function VerificationsPage() {
       .catch((error) => toast.error(error.message))
       .finally(() => setLoading(false));
   }, []);
-
-  async function handleInspect(row) {
-    setLoadingDetailId(row.log_id);
-    try {
-      const detail = await fetchVerificationDetail(row.log_id);
-      setViewing(detail);
-    } catch (error) {
-      toast.error(error.message);
-    } finally {
-      setLoadingDetailId(null);
-    }
-  }
 
   const columns = [
     {
@@ -56,24 +43,20 @@ export default function VerificationsPage() {
       render: (row) => (row.id_presented ? t('common.yes') : t('common.no')),
     },
     {
-      key: 'last4',
-      header: t('admin.colIdLast4'),
-      render: (row) => (row.id_last4 ? <span className="numeric">{`•••• ${row.id_last4}`}</span> : '—'),
+      key: 'verifiedAt',
+      header: t('common.status'),
+      render: (row) => row.verified_at
+        ? t(row.id_presented ? 'ticket.approved' : 'ticket.declined') + ' · ' + shortDate(row.verified_at)
+        : row.declared_status === 'pregnant' ? '—' : t('ticket.pendingVerification'),
     },
-    {
-      key: 'cardholder',
-      header: t('admin.colCardholder'),
-      render: (row) => (row.cardholder_name ? <span className="numeric">{row.cardholder_name}</span> : '—'),
-    },
-    { key: 'lgu', header: t('admin.colIssuingLgu'), render: (row) => row.issuing_lgu ?? '—' },
     { key: 'by', header: t('admin.colVerifiedBy'), render: (row) => row.verified_by ?? '—' },
     {
       key: 'eligible',
       header: t('admin.colDiscountEligible'),
       render: (row) => (
         <Badge
-          value={row.discount_eligible ? 'available' : 'sold out'}
-          label={row.discount_eligible ? t('common.yes') : t('common.no')}
+          value={row.verified_at && row.discount_eligible ? 'available' : 'sold out'}
+          label={row.verified_at && row.discount_eligible ? t('common.yes') : t('common.no')}
         />
       ),
     },
@@ -84,8 +67,7 @@ export default function VerificationsPage() {
         <IconButton
           variant="view"
           label={`${t('common.view')} #${row.log_id}`}
-          disabled={loadingDetailId === row.log_id}
-          onClick={() => handleInspect(row)}
+          onClick={() => setViewing(row)}
         />
       ),
     },
@@ -97,7 +79,7 @@ export default function VerificationsPage() {
         <h1>{t('admin.verificationsTitle')}</h1>
       </header>
 
-      <p className="verifications-note">{t('admin.verificationsNote')}</p>
+
 
       <div className="admin-table-scroll">
         <DataTable
@@ -145,19 +127,13 @@ export default function VerificationsPage() {
             <dd>{shortDate(viewing.declared_at)}</dd>
             <dt className="eyebrow">{t('admin.colIdPresented')}</dt>
             <dd>{viewing.id_presented ? t('common.yes') : t('common.no')}</dd>
-            <dt className="eyebrow">{t('admin.colIdLast4')}</dt>
-            <dd className="numeric">{viewing.id_last4 ? `•••• ${viewing.id_last4}` : '—'}</dd>
-            <dt className="eyebrow">{t('admin.colCardholder')}</dt>
-            <dd>{viewing.cardholder_name ?? '—'}</dd>
-            <dt className="eyebrow">{t('admin.colIssuingLgu')}</dt>
-            <dd>{viewing.issuing_lgu ?? '—'}</dd>
             <dt className="eyebrow">{t('admin.colVerifiedBy')}</dt>
             <dd>{viewing.verified_by ?? '—'}</dd>
             <dt className="eyebrow">{t('admin.colDiscountEligible')}</dt>
             <dd>
               <Badge
-                value={viewing.discount_eligible ? 'available' : 'sold out'}
-                label={viewing.discount_eligible ? t('common.yes') : t('common.no')}
+                value={viewing.verified_at && viewing.discount_eligible ? 'available' : 'sold out'}
+                label={viewing.verified_at && viewing.discount_eligible ? t('common.yes') : t('common.no')}
               />
             </dd>
           </dl>

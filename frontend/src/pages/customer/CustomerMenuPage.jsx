@@ -1,12 +1,13 @@
 import { Accessibility, ChevronDown } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
-import { Suspense, lazy, useEffect, useRef, useState } from 'react';
+import { lazy, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useOutletContext } from 'react-router-dom';
 
 import { listCategories, listItems } from '../../api/menu';
 import ItemDetailSheet from '../../components/customer/ItemDetailSheet';
 import MenuItemCard from '../../components/customer/MenuItemCard';
+import ShowcaseBoundary from '../../components/customer/ShowcaseBoundary';
 import Button from '../../components/shared/Button';
 import Modal from '../../components/shared/Modal';
 import { useShowcase } from '../../hooks/useShowcase';
@@ -40,7 +41,7 @@ const GRID_SWAP = {
 export default function CustomerMenuPage() {
   const { t, i18n } = useTranslation();
   const {
-    observeItem,
+    recordDwell,
     recordBack,
     activeCategory,
     setActiveCategory,
@@ -70,19 +71,6 @@ export default function CustomerMenuPage() {
     setDirection(from < 0 || to < 0 ? 0 : Math.sign(to - from));
     setShownCategory(activeCategory);
   }
-
-  useEffect(() => {
-    if (!session?.session_id) {
-      return;
-    }
-    const key = `rb99.declared_prompt.${session.session_id}`;
-    try {
-      if (!sessionStorage.getItem(key)) {
-        sessionStorage.setItem(key, '1');
-        openDeclaration();
-      }
-    } catch { }
-  }, [session?.session_id, openDeclaration]);
 
   useEffect(() => {
     function resize(step) {
@@ -241,8 +229,8 @@ export default function CustomerMenuPage() {
                 name={item[nameKey]}
                 description={item[descriptionKey] ?? item.description_en}
                 onAdd={onAdd}
+                recordDwell={recordDwell}
                 onOpen={setViewing}
-                observeItem={observeItem}
               />
             ))}
             {shown.length === 0 ? <p className="customer-empty">{t('menu.empty')}</p> : null}
@@ -277,9 +265,9 @@ export default function CustomerMenuPage() {
       ) : null}
 
       {showcase ? (
-        <Suspense fallback={null}>
+        <ShowcaseBoundary>
           <MenuShowcase />
-        </Suspense>
+        </ShowcaseBoundary>
       ) : null}
 
       <AnimatePresence>

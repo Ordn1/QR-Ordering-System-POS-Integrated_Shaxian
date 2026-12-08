@@ -33,15 +33,16 @@ export default function SplitBillPage() {
   const [removingShare, setRemovingShare] = useState(null);
   const [removingBusy, setRemovingBusy] = useState(false);
 
+  const sessionId = session?.session_id;
   const loadCart = useCallback(() => {
-    if (!session?.session_id) {
+    if (!sessionId) {
       return Promise.resolve();
     }
-    return fetchTableCart(session.session_id, i18n.language)
+    return fetchTableCart(sessionId, i18n.language)
       .then(setTableCart)
       .catch((error) => toast.error(error.message))
       .finally(() => setLoading(false));
-  }, [session?.session_id, i18n.language]);
+  }, [sessionId, i18n.language]);
 
   useEffect(() => {
     loadCart();
@@ -159,7 +160,7 @@ export default function SplitBillPage() {
                   </div>
                   <div className="table-row-actions">
                     {share.payment_status ? (
-                      <Badge value={share.payment_status} domain="payment" />
+                      <Badge value={share.payment_status} domain="payment" label={t('status.pay_' + share.payment_status)} />
                     ) : null}
                     <span className="split-share-total numeric">{peso(share.subtotal)}</span>
                     {session?.is_host &&
@@ -208,7 +209,7 @@ export default function SplitBillPage() {
           <Button
             variant="checkout"
             disabled={!canPayMyShare}
-            onClick={() => navigate(`/t/${qrToken}/checkout?scope=split`)}
+            onClick={() => navigate(tableCart?.active_txn_id ? `/t/${qrToken}/receipt?txn_id=${tableCart.active_txn_id}` : `/t/${qrToken}/checkout?scope=split`)}
           >
             {t('split.payShare')}
             {canPayMyShare ? ` · ${peso(myShareTotal)}` : ''}
@@ -217,7 +218,7 @@ export default function SplitBillPage() {
             variant="secondary"
             icon={Users}
             disabled={!canPayAll}
-            onClick={() => navigate(`/t/${qrToken}/checkout?scope=table`)}
+            onClick={() => navigate(tableCart?.active_txn_id ? `/t/${qrToken}/receipt?txn_id=${tableCart.active_txn_id}` : `/t/${qrToken}/checkout?scope=table`)}
           >
             {unpaidTotal < tableTotal
               ? `Pay remaining balance · ${peso(unpaidTotal)}`

@@ -3,12 +3,10 @@ from typing import Any
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.core.exceptions import NotFoundError
 from app.models import (
     AnalyticsEvent,
     AssistanceRequest,
     AprioriRule,
-    AuditLog,
     MenuItem,
     PriorityVerificationLog,
     Session,
@@ -18,17 +16,7 @@ from app.models import (
 )
 from app.models.enums import AssistanceReason, EventType, PriorityStatus, TxnStatus
 
-TRIGGER_EVENT = EventType.RECOMMENDATION_SHOWN
-
-
-def mask_name(name: str | None) -> str | None:
-    """Mask cardholder name per Security.md §5.4 (first letter of each part + bullets)."""
-    if not name:
-        return None
-    parts = [part for part in name.strip().split() if part]
-    if not parts:
-        return None
-    return " ".join(f"{part[0]}•••" for part in parts)
+TRIGGER_EVENT = EventType.RECOMMENDATION_TRIGGER
 
 
 async def record(
@@ -172,9 +160,6 @@ async def verification_log(db: AsyncSession, limit: int = 100) -> list[dict[str,
             "session_id": log.session_id,
             "declared_status": log.declared_status.value,
             "id_presented": log.id_presented,
-            "id_last4": log.id_last4,
-            "cardholder_name": mask_name(log.cardholder_name),
-            "issuing_lgu": log.issuing_lgu,
             "verified_by": verifier,
             "verified_at": log.verified_at.isoformat() if log.verified_at else None,
             "discount_eligible": log.discount_eligible,
@@ -182,53 +167,6 @@ async def verification_log(db: AsyncSession, limit: int = 100) -> list[dict[str,
         }
         for log, started_at, verifier in rows.all()
     ]
-
-
-# Read
-async def get_unmasked_verification(
-    db: AsyncSession, log_id: int, staff_id: str
-) -> dict[str, Any]:
-    """Return unmasked verification details for one record and write an audit_log entry per Security.md §5.4."""
-    row = await db.execute(
-        select(PriorityVerificationLog, Session.started_at, StaffAccount.full_name)
-        .join(Session, Session.session_id == PriorityVerificationLog.session_id)
-        .outerjoin(
-            StaffAccount, StaffAccount.staff_id == PriorityVerificationLog.verified_by
-        )
-        .where(PriorityVerificationLog.log_id == log_id)
-    )
-    found = row.first()
-    if found is None:
-        raise NotFoundError("That verification record no longer exists.")
-
-    log, started_at, verifier = found
-    db.add(
-        AuditLog(
-            staff_id=staff_id,
-            action="verification_unmask",
-            entity_type="priority_verification_log",
-            entity_id=str(log.log_id),
-            after_state={
-                "session_id": log.session_id,
-                "declared_status": log.declared_status.value,
-            },
-        )
-    )
-    await db.commit()
-
-    return {
-        "log_id": log.log_id,
-        "session_id": log.session_id,
-        "declared_status": log.declared_status.value,
-        "id_presented": log.id_presented,
-        "id_last4": log.id_last4,
-        "cardholder_name": log.cardholder_name,
-        "issuing_lgu": log.issuing_lgu,
-        "verified_by": verifier,
-        "verified_at": log.verified_at.isoformat() if log.verified_at else None,
-        "discount_eligible": log.discount_eligible,
-        "declared_at": started_at.isoformat(),
-    }
 
 
 async def recommendation_funnel(db: AsyncSession) -> dict[str, int]:

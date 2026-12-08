@@ -8,9 +8,5 @@ export const quoteOrder = (sessionId, items, checkoutScope = 'single') =>
 export const fetchReceipt = (sessionId, txnId, language = 'en') =>
   api.get(`/orders/${sessionId}/receipt/${txnId}?language=${encodeURIComponent(language)}`);
 
-export const verifyOrderPayment = (sessionId, txnId, language = 'en') =>
-  api.post(`/orders/${sessionId}/verify/${txnId}?language=${encodeURIComponent(language)}`);
-
-// The QR Ph code for this phone's share; status flips to "paid" once the scan settles.
-export const fetchQrPhCode = (sessionId, txnId) =>
-  api.get(`/orders/${sessionId}/qrph/${txnId}`);
+export const choosePayment = (sessionId, txnId, paymentId, payload, language) =>
+  api.post(`/orders/${sessionId}/${txnId}/shares/${paymentId}?language=${encodeURIComponent(language)}`, payload);

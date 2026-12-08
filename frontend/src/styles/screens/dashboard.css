@@ -331,3 +331,26 @@
 .pos-log {
   margin-top: var(--space-5);
 }
+
+.pos-terminal {
+  --pos-terminal-columns: minmax(0, 1fr) 460px;
+  --pos-recall-columns: minmax(320px, 460px) minmax(0, 1fr);
+  --pos-catalog-columns: minmax(220px, 320px) minmax(0, 1fr);
+}
+
+.pos-ticket-fields { border: 0; padding: 0; margin: 0; min-width: 0; }
+.pos-dish-photo img { width: 100%; height: 100%; object-fit: cover; }
+.pos-terminal .card { min-width: 0; }
+.pos-terminal .receipt-totals { display: flex; }
+
+@media (max-width: 1200px) {
+  .pos-terminal { --pos-catalog-columns: minmax(0, 1fr); }
+}
+
+@media (max-width: 900px) {
+  .pos-terminal {
+    --pos-terminal-columns: minmax(0, 1fr);
+    --pos-recall-columns: minmax(0, 1fr);
+    --pos-ticket-position: static;
+  }
+}

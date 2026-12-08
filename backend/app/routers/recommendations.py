@@ -2,6 +2,7 @@ from datetime import UTC, datetime
 
 from fastapi import APIRouter
 
+from app.config import settings
 from app.core.customer import CurrentDevice
 from app.core.deps import AdminStaff, DbSession
 from app.schemas.analytics import (
@@ -32,13 +33,23 @@ async def recommend(
     device: CurrentDevice,
 ) -> RecommendationResponse:
     ordering_session = await session_service.get_session(db, session_id)
-    suggestions = await recommendation_service.recommend(
-        db, ordering_session.session_type, payload.cart, payload.language.value
-    )
-    return RecommendationResponse(
-        segment=ordering_session.session_type.value,
-        suggestions=[Suggestion(**suggestion) for suggestion in suggestions],
-    )
+    await session_service.lock_session(db, session_id)
+    count, last = await analytics_service.trigger_history(db, session_id)
+    response = RecommendationResponse(segment=ordering_session.session_type.value, suggestions=[])
+    if count >= settings.CONFUSION_MAX_PER_SESSION or (
+        last and (datetime.now(UTC) - datetime.fromisoformat(last)).total_seconds() < settings.CONFUSION_COOLDOWN_SEC
+    ):
+        return response
+    if payload.dismissed:
+        response.offer_assistance = True
+    else:
+        suggestions = await recommendation_service.recommend(
+            db, ordering_session.session_type, payload.cart, payload.language.value
+        )
+        response.suggestions = [Suggestion(**item) for item in suggestions]
+    await analytics_service.record(db, session_id, analytics_service.TRIGGER_EVENT, "menu",
+                                  {"signals": sorted(payload.signals), "device_id": device.device_id})
+    return response
 
 
 @router.get("/analytics/summary", response_model=AnalyticsSummary)
@@ -71,17 +82,6 @@ async def run_apriori(db: DbSession, staff: AdminStaff) -> AprioriRunRead:
 async def verification_audit(db: DbSession, staff: AdminStaff) -> list[VerificationRow]:
     """The priority-declaration audit trail (masked by default). Admin only, per Security.md §5.7."""
     return await analytics_service.verification_log(db)
-
-
-@router.get("/analytics/verifications/{log_id}", response_model=VerificationRow)
-async def verification_detail(
-    log_id: int, db: DbSession, staff: AdminStaff
-) -> VerificationRow:
-    """Unmasked verification detail view; writes an audit_log entry on every access per Security.md §5.4."""
-    row = await analytics_service.get_unmasked_verification(
-        db, log_id, staff_id=staff.staff_id
-    )
-    return VerificationRow(**row)
 
 
 @router.post("/analytics/{session_id}/events", status_code=204)

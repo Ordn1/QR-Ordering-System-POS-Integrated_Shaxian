@@ -3,7 +3,7 @@ from decimal import Decimal
 
 from typing import Literal
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from app.models.enums import Language, PaymentMethod, PaymentStatus, TxnStatus
 from app.schemas.fields import SmallPositive
@@ -18,13 +18,9 @@ class OrderLineWrite(BaseModel):
 
 class OrderCreate(BaseModel):
     items: list[OrderLineWrite] = Field(default_factory=list)
-    payment_method: PaymentMethod
+    payment_method: Literal[PaymentMethod.MERCHANT_QR, PaymentMethod.CASHIER]
     language: Language = Language.EN
-    origin_url: str | None = Field(default=None, max_length=120)
     checkout_scope: str = Field(default="single", pattern=r"^(single|table|split)$")
-    # How an online payment is collected: PayMongo's hosted page (GCash, Maya, card),
-    # or a QR Ph code shown on our own receipt page so the diner never leaves the system.
-    online_channel: Literal["checkout", "qrph"] = "checkout"
 
 
 class QuoteCreate(BaseModel):
@@ -44,7 +40,6 @@ class QuoteRead(BaseModel):
     item_count: int
     discount_applied: bool
     discount_status: DiscountStatus = "none"
-    online_allowed: bool = True
     my_net_amount: Decimal = Decimal("0.00")
     shares: list["QuoteShareRead"] = Field(default_factory=list)
 
@@ -81,6 +76,7 @@ class PaymentShareRead(BaseModel):
     is_companion: bool = False
     managed_by_me: bool = False
     amount: Decimal
+    discount_status: DiscountStatus = "none"
     method: PaymentMethod
     status: PaymentStatus
 
@@ -103,22 +99,20 @@ class ReceiptRead(BaseModel):
     net_amount: Decimal
     payment_method: PaymentMethod
     payment_status: PaymentStatus
-    checkout_url: str | None = None
-    fallback_to_cashier: bool = False
-    # This phone's share is waiting on a QR Ph scan shown on the receipt page.
-    qrph_pending: bool = False
     discount_status: DiscountStatus = "none"
     lines: list[ReceiptLine]
     shares: list[PaymentShareRead] = Field(default_factory=list)
 
 
-class QrPhCodeRead(BaseModel):
-    """The QR Ph code a diner scans with any bank or e-wallet app."""
+class ShareChoice(BaseModel):
+    method: Literal[PaymentMethod.CASHIER, PaymentMethod.MERCHANT_QR]
+    reference: str | None = Field(default=None, min_length=1, max_length=64)
+    reference_is_suffix: bool = False
 
-    payment_id: int
-    status: PaymentStatus
-    amount: Decimal
-    image_url: str | None = None
-    expires_at: datetime | None = None
-    # Sandbox only: PayMongo's page for simulating a successful scan.
-    test_url: str | None = None
+    @model_validator(mode="after")
+    def validate_suffix(self):
+        if self.reference_is_suffix:
+            suffix = (self.reference or "").strip()
+            if not 4 <= len(suffix) <= 6 or not suffix.isascii() or not suffix.isdigit():
+                raise ValueError("Enter the last 4 to 6 digits of the reference.")
+        return self

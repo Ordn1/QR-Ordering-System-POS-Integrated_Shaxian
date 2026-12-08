@@ -92,7 +92,6 @@ export default function PriorityDeclaration({ onClose }) {
             <strong>{t('priority.privacyHeading')}</strong>
             <p>{t('priority.privacyBody1')}</p>
             <p>{t('priority.privacyBody2')}</p>
-            <p>{t('priority.privacyBody3')}</p>
           </div>
         ) : null}
       </div>

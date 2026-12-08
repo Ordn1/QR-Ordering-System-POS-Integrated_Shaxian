@@ -22,6 +22,7 @@ export function useWebSocket(path, onMessage) {
       const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
       socket = new WebSocket(`${protocol}//${window.location.host}${path}`);
 
+      socket.onopen = () => handler.current({ type: 'connected' });
       socket.onmessage = (event) => handler.current(JSON.parse(event.data));
       socket.onclose = () => {
         if (!closed) {

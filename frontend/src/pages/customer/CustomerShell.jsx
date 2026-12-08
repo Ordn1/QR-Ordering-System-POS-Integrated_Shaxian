@@ -8,7 +8,7 @@ import {
 } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Navigate, Outlet, useLocation, useNavigate, useParams } from 'react-router-dom';
+import { Outlet, useLocation, useNavigate, useParams } from 'react-router-dom';
 
 import AssistOffer from '../../components/customer/AssistOffer';
 import BottomBar from '../../components/customer/BottomBar';
@@ -20,6 +20,7 @@ import LanguageSwitch from '../../components/customer/LanguageSwitch';
 import NavHighlight from '../../components/customer/NavHighlight';
 import PriorityDeclaration from '../../components/customer/PriorityDeclaration';
 import RecommendationOverlay from '../../components/customer/RecommendationOverlay';
+import TableOpenError from '../../components/customer/TableOpenError';
 import SearchOverlay from '../../components/customer/SearchOverlay';
 import Button from '../../components/shared/Button';
 import { useAssistance } from '../../hooks/useAssistance';
@@ -49,11 +50,16 @@ function routeOf(pathname) {
 
 export default function CustomerShell() {
   const { qrToken } = useParams();
+  return <CustomerSession key={qrToken} qrToken={qrToken} />;
+}
+
+function CustomerSession({ qrToken }) {
   const { pathname } = useLocation();
   const navigate = useNavigate();
   const { t, i18n } = useTranslation();
-  const session = useSessionStore((state) => state.session);
-  const status = useSessionStore((state) => state.status);
+  const session = useSessionStore((state) => state.qrToken === qrToken ? state.session : null);
+  const status = useSessionStore((state) => state.qrToken === qrToken ? state.status : 'idle');
+  const openError = useSessionStore((state) => state.qrToken === qrToken ? state.openError : null);
   const openSession = useSessionStore((state) => state.open);
   const refreshSession = useSessionStore((state) => state.refresh);
   const lines = useCartStore((state) => state.lines);
@@ -89,11 +95,11 @@ export default function CustomerShell() {
   }, [session, status, qrToken, openSession]);
 
   useEffect(() => {
-    if (!session?.session_id) {
+    if (!session?.session_id || session.ended) {
       return;
     }
     syncDeviceCart(session.session_id, cartPayload(lines), i18n.language).catch(() => { });
-  }, [session?.session_id, lines, i18n.language]);
+  }, [session?.session_id, session?.ended, lines, i18n.language]);
 
   const sessionId = session?.session_id;
 
@@ -134,14 +140,20 @@ export default function CustomerShell() {
 
   const handleSocketMessage = useCallback(
     (payload) => {
-      if (payload?.type === 'session_changed' || payload?.type === 'session_ended') {
+      if (['connected', 'session_changed', 'session_ended'].includes(payload?.type)) {
         refreshSession();
+      }
+      if (payload?.type === 'order_status' && payload.status === 'ready') {
+        toast.success(t('progress.detail.ready'));
+      }
+      if (payload?.type === 'order_submitted' && payload.device_ids.includes(session?.device_id)) {
+        useCartStore.getState().clear();
       }
       if (payload?.type === 'assistance_changed') {
         refreshCrewCall();
       }
     },
-    [refreshSession, refreshCrewCall],
+    [refreshSession, refreshCrewCall, session?.device_id, t],
   );
 
   useWebSocket(
@@ -158,9 +170,11 @@ export default function CustomerShell() {
   });
   const proposeCrew = useCallback(() => assistance.propose('crew'), [assistance]);
 
-  const { suggestions, observeItem, recordBack, accept, dismiss } = useConfusionSignals({
+  const { suggestions, recordDwell, recordBack, accept, dismiss } = useConfusionSignals({
     sessionId: session?.session_id,
     language: i18n.language,
+    cartCount: totalCount,
+    pathname,
     cart: lines.map((line) => line.item_id),
     activeCategory,
     triggerCount: session?.trigger_count,
@@ -245,13 +259,9 @@ export default function CustomerShell() {
     },
   ];
 
-  if (status === 'choosing') {
-    return <Navigate to={`/t/${qrToken}`} replace />;
-  }
-
   if (!session) {
     if (status === 'failed') {
-      return <Navigate to={`/t/${qrToken}`} replace />;
+      return <TableOpenError error={openError} retry={() => { openSession(qrToken).catch(() => {}); }} />;
     }
     return (
       <main className="entry-page">
@@ -310,7 +320,7 @@ export default function CustomerShell() {
 
       <Outlet
         context={{
-          observeItem,
+          recordDwell,
           recordBack,
           activeCategory,
           setActiveCategory,

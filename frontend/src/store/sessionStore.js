@@ -13,13 +13,13 @@ let inflightPromise = null;
 let inflightKey = null;
 
 function remember(qrToken, deviceToken) {
+  let map = {};
   try {
-    const map = JSON.parse(localStorage.getItem(STORAGE_KEY)) || {};
-    map[qrToken] = deviceToken;
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(map));
-  } catch {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify({ [qrToken]: deviceToken }));
-  }
+    map = JSON.parse(localStorage.getItem(STORAGE_KEY)) || {};
+  } catch { /* Replace an unreadable device map if storage is available. */ }
+  try {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify({ ...map, [qrToken]: deviceToken }));
+  } catch { /* The device can still use the open table in this tab. */ }
 }
 
 function recall(qrToken) {
@@ -28,7 +28,7 @@ function recall(qrToken) {
     if (map && map[qrToken]) {
       return map[qrToken];
     }
-  } catch { }
+  } catch { /* Storage may be unavailable on this phone. */ }
 
   try {
     const legacy = JSON.parse(localStorage.getItem('rb99.device'));
@@ -36,7 +36,7 @@ function recall(qrToken) {
       remember(qrToken, legacy.deviceToken);
       return legacy.deviceToken;
     }
-  } catch { }
+  } catch { /* Storage may be unavailable on this phone. */ }
 
   return null;
 }
@@ -67,49 +67,59 @@ function applySession(session, { animate = true } = {}) {
 
 export const useSessionStore = create((set, get) => ({
   session: null,
-  choice: null,
+  qrToken: null,
+  openError: null,
   status: 'idle',
 
-  open: async (qrToken, mode = 'auto') => {
-    const key = `${qrToken}:${mode}`;
-    if (inflightPromise && inflightKey === key) {
+  open: async (qrToken) => {
+    if (inflightPromise && inflightKey === qrToken) {
       return inflightPromise;
     }
 
-    const urlParams = new URLSearchParams(window.location.search);
-    const urlDeviceToken = urlParams.get('device_token');
+    const previous = get().qrToken === qrToken ? get().session : null;
+    const remembered = previous?.device_token ?? recall(qrToken);
+    const tokenToUse = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(remembered)
+      ? remembered : null;
 
-    let tokenToUse = urlDeviceToken || recall(qrToken);
-
-    if (urlDeviceToken) {
-      remember(qrToken, urlDeviceToken);
-    }
-
-    set({ status: 'opening' });
-
-    inflightKey = key;
-    inflightPromise = sessionApi
-      .openSession(qrToken, tokenToUse, mode)
-      .then((result) => {
-        if (result.choice_required) {
-          set({ session: null, choice: result, status: 'choosing' });
-          return result;
-        }
+    set({ qrToken, session: null, status: 'opening', openError: null });
+    inflightKey = qrToken;
+    const request = sessionApi
+      .openSession(qrToken, tokenToUse)
+      .then(async (result) => {
+        if (inflightPromise !== request) return result;
         remember(qrToken, result.device_token);
+        setDeviceToken(result.device_token);
+
+        if (previous?.session_id !== result.session_id) {
+          const cart = await sessionApi.fetchTableCart(result.session_id, result.language_used);
+          if (inflightPromise !== request) return result;
+          const lines = cart.active_txn_id ? [] : cart.shares
+            .filter((share) => share.is_me || share.managed_by_me)
+            .flatMap((share) => share.lines.map((line) => ({
+              ...line,
+              price: line.unit_price,
+              for_device_id: share.is_me ? null : share.device_id,
+            })));
+          useCartStore.setState({ lines, orderingFor: null });
+        }
+
         applySession(result, { animate: false });
-        set({ session: result, choice: null, status: 'ready' });
+        set({ session: result, status: 'ready' });
         return result;
       })
       .catch((error) => {
-        set({ status: 'failed' });
+        if (inflightPromise === request) set({ status: 'failed', openError: error });
         throw error;
       })
       .finally(() => {
-        inflightPromise = null;
-        inflightKey = null;
+        if (inflightPromise === request) {
+          inflightPromise = null;
+          inflightKey = null;
+        }
       });
 
-    return inflightPromise;
+    inflightPromise = request;
+    return request;
   },
 
   refresh: async () => {
@@ -119,6 +129,7 @@ export const useSessionStore = create((set, get) => ({
     }
     try {
       const next = await sessionApi.readSession(current.session_id);
+      if (get().session?.session_id !== current.session_id) return null;
       if (current.is_host && next.device_count > current.device_count) {
         toast.info(
           i18n.t('group.deviceJoinedToast', {
@@ -130,8 +141,10 @@ export const useSessionStore = create((set, get) => ({
       applySession(next);
       set({ session: next });
       return next;
-    } catch {
-      set({ session: null, status: 'failed' });
+    } catch (error) {
+      if ([401, 403].includes(error.status) && get().session?.session_id === current.session_id) {
+        set({ session: null, status: 'idle' });
+      }
       return null;
     }
   },

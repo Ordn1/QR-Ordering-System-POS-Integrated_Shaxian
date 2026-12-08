@@ -4,20 +4,21 @@ from fastapi import APIRouter
 from sqlalchemy import select
 
 from app.core.deps import AnyStaff, DbSession
-from app.core.exceptions import NotFoundError
 from app.models import (
     KitchenQueue,
     MenuItem,
     Payment,
     PriorityVerificationLog,
+    Session,
     Table,
     Transaction,
     TransactionItem,
 )
-from app.models.enums import PaymentMethod, PaymentStatus, Tender
+from app.models.enums import PaymentMethod, PaymentStatus
 from app.schemas.assistance import AssistanceQueueRead, AssistanceRead
-from app.schemas.pos import TransmitResult
+from app.schemas.checkout import ShareChoice
 from app.schemas.queue import (
+    CounterShareRead,
     OrderStatusRead,
     PendingVerificationRead,
     QueueEntryRead,
@@ -43,16 +44,23 @@ def _summary_method_and_status(
     if not payments:
         return PaymentMethod.CASHIER, PaymentStatus.PENDING
     status = order_service.aggregate_payment_status(payments)
-    if any(p.status != PaymentStatus.PAID for p in payments):
-        return PaymentMethod.CASHIER, status
-    if any(p.method is PaymentMethod.ONLINE for p in payments):
-        return PaymentMethod.ONLINE, status
     return payments[0].method, status
 
 
 @router.get("", response_model=list[QueueEntryRead])
 async def read_queue(db: DbSession, staff: AnyStaff) -> list[QueueEntryRead]:
     return await build_entries(db, await queue_service.list_queue(db))
+
+
+@router.get("/cashier", response_model=list[QueueEntryRead])
+async def cashier_tickets(db: DbSession, staff: AnyStaff):
+    rows = await db.execute(select(KitchenQueue, Transaction, Session)
+        .select_from(Transaction).join(Session, Session.session_id == Transaction.session_id)
+        .outerjoin(KitchenQueue, KitchenQueue.txn_id == Transaction.txn_id)
+        .where(Transaction.status.in_(["pending", "preparing", "ready"]),
+               ~queue_service.fully_paid())
+        .order_by(Transaction.placed_at, Transaction.txn_id))
+    return await build_entries(db, rows.all())
 
 
 @router.get("/assistance", response_model=list[AssistanceQueueRead])
@@ -135,9 +143,7 @@ async def build_entries(db: DbSession, rows: list) -> list[QueueEntryRead]:
             )
         )
     )
-    verif_by_session: dict[int, PriorityVerificationLog] = {}
-    for verif in sorted(verifs, key=lambda log: (log.verified_at is not None, log.log_id)):
-        verif_by_session[verif.session_id] = verif
+    declarations = {log.device_id: log for log in verifs}
 
     result: list[QueueEntryRead] = []
     for slot, txn, session in rows:
@@ -147,19 +153,22 @@ async def build_entries(db: DbSession, rows: list) -> list[QueueEntryRead]:
             (p.amount for p in txn_payments if p.status != PaymentStatus.PAID),
             Decimal("0.00"),
         )
-        verif = verif_by_session.get(session.session_id)
+        claim = next((declarations[line.device_id] for line in lines_by_txn.get(txn.txn_id, [])
+                      if line.device_id in declarations), None)
         result.append(
             QueueEntryRead(
                 txn_id=txn.txn_id,
-                queue_position=slot.queue_position,
+                queue_position=slot.queue_position if slot else None,
                 queue_number=txn.queue_number,
-                priority_skips_used=slot.priority_skips_used,
+                priority_skips_used=slot.priority_skips_used if slot else 0,
                 is_priority=txn.is_priority,
-                declared_priority_status=session.declared_priority_status,
-                id_verified=bool(verif and verif.verified_by is not None and verif.id_presented),
-                id_last4=verif.id_last4 if verif else None,
-                cardholder_name=verif.cardholder_name if verif else None,
-                issuing_lgu=verif.issuing_lgu if verif else None,
+                declared_priority_status=claim.declared_status if claim else "standard",
+                id_verified=bool(claim and claim.verified_by and claim.id_presented),
+                shares=[CounterShareRead(payment_id=p.payment_id, device_id=p.device_id,
+                            **order_service.share_label(labels.get(p.device_id), None),
+                            is_me=False, amount=p.amount, method=p.method, status=p.status,
+                            merchant_reference=p.merchant_reference,
+                            merchant_reference_is_suffix=p.merchant_reference_is_suffix) for p in txn_payments] if status != PaymentStatus.PAID else [],
                 session_type=session.session_type,
                 table_number=tables[session.table_id],
                 status=txn.status,
@@ -173,8 +182,8 @@ async def build_entries(db: DbSession, rows: list) -> list[QueueEntryRead]:
                 unpaid_amount=unpaid_amt,
                 payment_method=method,
                 payment_status=status,
-                entered_queue_at=slot.entered_queue_at,
-                prep_started_at=slot.prep_started_at,
+                entered_queue_at=slot.entered_queue_at if slot else txn.placed_at,
+                prep_started_at=slot.prep_started_at if slot else None,
                 pending_verifications=[
                     claim_read(log, labels.get(log.device_id), lines_by_txn.get(txn.txn_id, []))
                     for log in pending.get(txn.txn_id, [])
@@ -194,85 +203,35 @@ async def update_status(
     return await order_status(db, transaction)
 
 
-@router.post("/{txn_id}/verification", response_model=QueueEntryRead)
-async def record_verification(
-    txn_id: int, payload: VerificationWrite, db: DbSession, staff: AnyStaff
-) -> QueueEntryRead:
-    transaction = await verification_service.record_check(
-        db,
-        txn_id,
-        payload.log_id,
-        staff.staff_id,
-        payload.outcome == "verified",
-        payload,
+@router.post("/{txn_id}/verification", response_model=OrderStatusRead)
+async def record_verification(txn_id: int, payload: VerificationWrite, db: DbSession, staff: AnyStaff):
+    ticket = await verification_service.record_check(
+        db, txn_id, payload.log_id, staff.staff_id, payload.outcome == "verified"
     )
-    await events.publish_status(transaction)
-    await events.publish_cart_changed(transaction.session_id)
-    await events.publish_session_changed(transaction.session_id)
-
-    rows = [row for row in await queue_service.list_queue(db) if row[1].txn_id == txn_id]
-    entries = await build_entries(db, rows)
-    if not entries:
-        raise NotFoundError("That order has left the queue. Refresh the queue.")
-    return entries[0]
+    await events.publish_payment(ticket)
+    await events.publish_session_changed(ticket.session_id)
+    return await order_status(db, ticket)
 
 
-@router.post("/{txn_id}/verify-id", response_model=OrderStatusRead)
-async def verify_id(txn_id: int, db: DbSession, staff: AnyStaff) -> OrderStatusRead:
-    transaction = await verification_service.verify_next(db, txn_id, staff.staff_id)
-    await events.publish_status(transaction)
-    await events.publish_cart_changed(transaction.session_id)
-    await events.publish_session_changed(transaction.session_id)
-    return await order_status(db, transaction)
-
-
-@router.post("/{txn_id}/revoke-discount", response_model=OrderStatusRead)
-async def revoke_discount(
-    txn_id: int, db: DbSession, staff: AnyStaff
-) -> OrderStatusRead:
-    transaction = await verification_service.revoke_pending(db, txn_id, staff.staff_id)
-    await events.publish_status(transaction)
-    await events.publish_session_changed(transaction.session_id)
-    await events.publish_cart_changed(transaction.session_id)
-    return await order_status(db, transaction)
+@router.post("/{txn_id}/shares/{payment_id}/reject", status_code=204)
+async def reject_reference(txn_id: int, payment_id: int, payload: ShareChoice, db: DbSession, staff: AnyStaff):
+    ticket = await payment_service.reject_reference(db, txn_id, payment_id, staff.staff_id, payload.reference)
+    await events.publish_payment(ticket)
 
 
 @router.post("/{txn_id}/payment", response_model=OrderStatusRead)
-async def confirm_payment(
-    txn_id: int,
-    db: DbSession,
-    staff: AnyStaff,
-    payload: SettlementWrite | None = None,
-) -> OrderStatusRead:
-    settlement = payload or SettlementWrite()
-    settled = await payment_service.settle_at_counter(db, txn_id, staff.staff_id, settlement)
-
-    await events.publish_status(settled.transaction)
-    await events.publish_cart_changed(settled.transaction.session_id)
-    if settlement.checks:
-        await events.publish_session_changed(settled.transaction.session_id)
-    if settled.closed is not None:
-        await events.publish_session_ended(settled.closed)
-
-    return await order_status(
-        db,
-        settled.transaction,
-        tender=settled.tender,
-        cash_tendered=settled.tendered,
-        change_due=settled.change_due,
-        transmission=(
-            TransmitResult(**vars(settled.transmission)) if settled.transmission else None
-        ),
-    )
+async def confirm_payment(txn_id: int, payload: SettlementWrite, db: DbSession, staff: AnyStaff):
+    ticket, released = await payment_service.settle_at_counter(db, txn_id, staff.staff_id, payload)
+    await events.publish_payment(ticket)
+    await events.publish_cart_changed(ticket.session_id)
+    if released:
+        await events.publish_kitchen_changed()
+    return await order_status(db, ticket)
 
 
 async def order_status(
     db: DbSession,
     transaction: Transaction,
-    tender: Tender | None = None,
-    cash_tendered: Decimal | None = None,
-    change_due: Decimal | None = None,
-    transmission: TransmitResult | None = None,
 ) -> OrderStatusRead:
     slot = await db.scalar(
         select(KitchenQueue).where(KitchenQueue.txn_id == transaction.txn_id)
@@ -290,9 +249,4 @@ async def order_status(
         ),
         net_amount=transaction.net_amount,
         payment_status=order_service.aggregate_payment_status(payments),
-        receipt_no=transmission.receipt_no if transmission else None,
-        tender=tender,
-        cash_tendered=cash_tendered,
-        change_due=change_due,
-        transmission=transmission,
     )

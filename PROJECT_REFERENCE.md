@@ -12,7 +12,7 @@
 - **Academic Context:** Bachelor of Science in Information Technology (BSIT) Capstone Project, Davao City, Philippines.
 - **Deployment Target:** Deployed to a single partner quick-service restaurant (QSR): *Ramyeonbar 99*, a 24-hour Korean street food and cafe at Unit 103, MCPOD 1 Building, MacArthur Highway, Matina, Davao City (`RB99-MATINA-01`).
 - **Core Architecture:** Local-first, client-server web application. Diners sit at physical tables, scan unique table-mounted QR codes using their personal smartphones, and complete menu browsing, accessibility customization, ordering, and payment from their browser without downloading a native mobile app or creating an account.
-- **Key Hardware & Network Paradigm:** Operates completely on the restaurant's private local area network (LAN/Wi-Fi) hosted on a single on-premise workstation. Diners require **zero cellular data or external internet connectivity** for the core browsing, ordering, and kitchen dispatch flows. Internet access is only required if routing through an external online payment aggregator (e.g., PayMongo sandbox); if the internet uplink drops, the system gracefully degrades to counter cashier settlement.
+- **Key Hardware & Network Paradigm:** Operates completely on the restaurant's private local area network (LAN/Wi-Fi) hosted on a single on-premise workstation. Diners require **zero cellular data or external internet connectivity** for the core browsing, ordering, and kitchen dispatch flows. Wallet payments require access to the wallet and merchant services.
 
 ---
 
@@ -54,7 +54,7 @@ The system serves exactly four access tiers with distinct privileges:
 │                          │ presented IDs, confirms cash settlements.   │
 ├──────────────────────────┼─────────────────────────────────────────────┤
 │ 4. System Administrator  │ Authenticated manager (`admin`). Menu CRUD, │
-│    (`admin`)             │ category CRUD, sales analytics, POS bridge, │
+│    (`admin`)             │ category CRUD, sales analytics, cashier   , │
 │                          │ on-demand Apriori training, audit reviews.  │
 └──────────────────────────┴─────────────────────────────────────────────┘
 ```
@@ -127,8 +127,8 @@ CREATE TYPE session_type_enum     AS ENUM ('standard', 'priority', 'group');
 CREATE TYPE ui_mode_enum          AS ENUM ('standard', 'accessible');
 CREATE TYPE language_enum         AS ENUM ('en', 'fil', 'bis');
 CREATE TYPE txn_status_enum       AS ENUM ('pending', 'preparing', 'ready', 'completed', 'abandoned', 'voided');
-CREATE TYPE payment_method_enum   AS ENUM ('online', 'cashier');
-CREATE TYPE payment_status_enum   AS ENUM ('pending', 'paid', 'failed');
+CREATE TYPE payment_method_enum   AS ENUM ('online', 'cashier', 'merchant_qr');
+CREATE TYPE payment_status_enum   AS ENUM ('pending', 'paid', 'failed', 'pending_verification');
 CREATE TYPE print_status_enum     AS ENUM ('success', 'failed');
 CREATE TYPE session_end_reason_enum AS ENUM ('completed', 'timeout', 'new_customer_override', 'staff_reset');
 CREATE TYPE tender_enum           AS ENUM ('cash', 'gcash', 'card');
@@ -202,7 +202,7 @@ The anchor entity tracking a table's dining lifecycle from initial scan to settl
 - `table_id` (`VARCHAR(8)`, NOT NULL, FK $\to$ `tables.table_id`)
 - `started_at` (`TIMESTAMPTZ`, NOT NULL, Default: `now()`)
 - `ended_at` (`TIMESTAMPTZ`, NULL): Populated when the session closes (see `end_reason`).
-- `end_reason` (`session_end_reason_enum`, NULL, Check: `end_reason IS NULL OR ended_at IS NOT NULL`): `completed` once every order is paid and no phone is mid-cart; `timeout` after 30 minutes with no order, 45 minutes after the last order once nothing is owed, or 3 hours in all; `new_customer_override` when a new diner chooses **Start new order** at the table; `staff_reset` when staff mark the table vacant. The table returns to `vacant` with it unless an admin set it `reserved`. Rows from before this column existed keep `NULL`.
+- `end_reason` records turnover or timeout. Earlier session-end reasons remain readable.
 - `declared_priority_status` (`priority_status_enum`, NOT NULL, Default: `'standard'`)
 - `session_type` (`session_type_enum`, NOT NULL, Default: `'standard'`): Segment tag stored permanently for Apriori mining.
 - `group_mode` (`BOOLEAN`, NOT NULL, Default: `FALSE`): Automatically becomes `TRUE` when a 2nd phone joins.
@@ -269,11 +269,11 @@ Settlement records supporting single or split payments per transaction.
 - `payment_id` (`BIGINT`, PK, Identity)
 - `txn_id` (`BIGINT`, NOT NULL, FK $\to$ `transactions.txn_id` ON DELETE CASCADE)
 - `device_id` (`BIGINT`, NULL, FK $\to$ `session_devices.device_id`)
-- `method` (`payment_method_enum`, NOT NULL): `'online'` or `'cashier'`.
-- `tender` (`tender_enum`, NULL): How a counter payment was taken: `cash`, `gcash` (the counter QR standee) or `card` (the counter terminal). `NULL` for PayMongo payments and older rows.
+- `method` (`payment_method_enum`, NOT NULL): `merchant_qr` or `cashier`. Historical payments can use `online`.
+- `tender` records counter cash or card. Earlier tender values remain readable.
 - `amount` (`NUMERIC(10,2)`, NOT NULL, Check: `> 0`)
 - `discount_applied` (`NUMERIC(10,2)`, NOT NULL, Default: `0`)
-- `aggregator_ref` (`VARCHAR(50)`, NULL): PayMongo payment intent ID or reference.
+- `aggregator_ref` preserves historical references. Current wallet references use `merchant_reference` and cashier confirmations record `confirmed_by`.
 - `status` (`payment_status_enum`, NOT NULL, Default: `'pending'`)
 - `print_status` (`print_status_enum`, NULL): Counter paper receipt status.
 - `paid_at` (`TIMESTAMPTZ`, NULL): Settlement timestamp.
@@ -305,9 +305,6 @@ Statutory compliance audit log for BIR and DSWD senior/PWD discount audits.
 - `session_id` (`BIGINT`, NOT NULL, FK $\to$ `sessions.session_id`)
 - `declared_status` (`priority_status_enum`, NOT NULL, Check: `<> 'standard'`)
 - `id_presented` (`BOOLEAN`, NOT NULL, Default: `FALSE`): Set when staff press **Confirm ID is legit** after inspecting the physical OSCA / PWD card. Staff no longer type card details, so the three columns below stay `NULL` on new checks (older rows keep what was recorded).
-- `id_last4` (`CHAR(4)`, NULL, Check: `~ '^[0-9]{4}$'`): **Last 4 digits only** (Data minimization under RA 10173).
-- `cardholder_name` (`VARCHAR(80)`, NULL): Name transcribed from physical ID card.
-- `issuing_lgu` (`VARCHAR(50)`, NULL): Municipality or city of issue (e.g., `"Davao City"`).
 - `verified_by` (`VARCHAR(8)`, NULL, FK $\to$ `staff_accounts.staff_id`)
 - `verified_at` (`TIMESTAMPTZ`, NULL)
 - `discount_eligible` (`BOOLEAN`, NOT NULL, Default: `FALSE`)
@@ -531,78 +528,9 @@ The system uses native FastAPI WebSockets instead of client HTTP polling:
 
 ---
 
-## 9. POS Integration Layer (Objective 1.3.2.5)
+## 9. Cashier verification and kitchen release
 
-To satisfy integration objective 1.3.2.5 without access to the proprietary schema of the partner restaurant's counter terminal, the system includes an **authenticated HTTP POS Bridge with a Simulated Counter Register**:
-
-**Parallel (side-by-side) mode.** The counter's BIR-accredited register cannot be written to, so the system runs on a cashier tablet beside it and replaces the paper order slips. The tablet's register slip leads with each dish's `pos_code` (or its name, until a code is set) and quantity in large type, so the cashier keys the order into the shop register, which prints the official BIR receipt. The slip says on its face that it is not an official receipt. An optional **Show barcodes** switch on the POS page adds a Code 128 barcode for each code, for a USB scanner on the shop register.
-
-**One-tap settlement.** `POST /api/v1/queue/{txn_id}/payment` takes the tender (`cash`, `gcash`, `card`), the cash handed over, and every pending Senior / PWD ID check (`discount_eligible`, plus optional last four digits, cardholder and issuing LGU) in one request. It checks the cash against the amount the ID checks will leave owing before writing anything, then records the checks, marks the payment paid, transmits the slip, and frees the table once the session is settled.
-
-1. **Automatic Counter Synchronization:**  
-   When staff collects cash payment (`POST /api/v1/queue/{txn_id}/payment`), the backend automatically serializes the settled order and transmits it over the local network to `POS_ENDPOINT`.
-2. **Payload & Wire Precision:**
-   - Currency values cross the wire formatted as fixed-point strings (`"100.00"`), never floating-point numbers.
-   - Payload includes store code (`RB99-MATINA-01`), terminal code (`REG-01`), table number, queue number, item breakdowns with each dish's `pos_code`, and tax breakdowns.
-   - A `slip` block groups the lines into a **Senior / PWD** section (VAT-exempt base, 20% statutory discount, discounted subtotal) and a **Regular** section (VAT-able sales, VAT, subtotal), each code merged once and sorted in menu-board order (A2 before A10). It is priced by the same `price_order()` that wrote the transaction, so the two sections always add up to `totals.net`.
-3. **Idempotency Guarantee:**
-   - Every transmission calculates an `idempotency_key` via SHA-256 of the payload content:
-     $$\text{key} = \text{sha256}(f\text{"{store}:{txn}:{queue}:{net}:{items_hash}"})$$
-   - If the network retries or re-sends, the register matches the key and returns the existing receipt number with `duplicate: true`, preventing double-posting.
-4. **Audit Trail:**
-   - Outbound transmissions, payload byte size, round-trip latency (ms), attempts, and responses are permanently logged to `audit_log` with action `'pos_transmit'`.
-   - The Admin console includes a dedicated **POS Bridge Console** (`/admin/pos`) displaying bridge status, latency metrics, and an inspection modal for raw JSON payloads and official receipt printouts.
-
----
-
-## 10. Online Payment Aggregator Integration (PayMongo) & Session State Resiliency
-
-To enable modern cashless settlements alongside counter cashier payments, the system integrates the **PayMongo Checkout API v1**:
-
-### 10.1 Payment Architecture & Supported Rails
-- **Payment Rails:** Supports Philippine e-wallets (**GCash**, **Maya / PayMaya**), cards (**Visa / Mastercard**), and interoperable national QR (**QR Ph** via Bangko Sentral ng Pilipinas standards).
-- **Checkout Session Workflow:**
-  1. Customer selects **Pay Online (GCash / Card)** at checkout.
-  2. Frontend sends `payment_method: "online"` and `origin_url: window.location.origin` to `POST /api/v1/orders/{session_id}`.
-  3. Server invokes `payment_service.initiate_online_payment()` which communicates with `https://api.paymongo.com/v1/checkout_sessions` using HTTP Basic Auth (`PAYMONGO_SECRET_KEY`).
-  4. Amount is converted from `Decimal` pesos to integer centavos ($100\text{ centavos} = ₱1.00$).
-  5. If configured and amount $\ge ₱1.00$ (`MIN_ONLINE_AMOUNT`), PayMongo returns a hosted `checkout_url`.
-  6. Customer's browser redirects via `window.location.assign(receipt.checkout_url)` to complete the payment.
-- **QR Ph Workflow (in-app, no redirect):** QR Ph is not offered on the hosted checkout page, because a diner who pays in their bank app is never sent back to the system. Instead:
-  1. Customer selects **Scan to pay (QR Ph)**; the frontend sends `payment_method: "online"` with `online_channel: "qrph"`.
-  2. Server creates a PayMongo payment intent (`payment_method_allowed: ["qrph"]`), attaches a `qrph` payment method, and stores the intent id (`pi_…`) in `payments.aggregator_ref`.
-  3. The receipt (`qrph_pending: true`) shows the QR from `GET /api/v1/orders/{session_id}/qrph/{txn_id}`, which reads `next_action.code.image_url` from the intent, renews the code once its 30-minute expiry lapses, and settles the share as soon as the intent reports `succeeded`.
-  4. The receipt page polls that endpoint every 4 s (and immediately when the diner returns to the tab), so the order flips to paid and enters the kitchen queue without any action from the diner. `payment.paid` webhooks are matched by `payment_intent_id` too.
-
-### 10.2 Graceful Cashier Fallback
-If `PAYMONGO_SECRET_KEY` is omitted, network connectivity to the internet is down, or the order net amount is below ₱1.00:
-- The system automatically falls back to **Pay at Cashier** (`fallback_to_cashier = True`).
-- The payment record is assigned aggregator reference `'CASHIER-FALLBACK'` with status `pending`.
-- A blue informational toast alerts the diner: *"Online payment is unavailable. Switched to Pay at Cashier."*
-- Ordering is never blocked by external payment provider downtime.
-
-### 10.3 Payment Verification & Live Reconciliation
-- **Return URLs:** PayMongo redirects back to the SPA receipt endpoint:
-  - Success: `/t/{table.qr_token}/receipt?txn_id={txn_id}&verify=1&device={device_token}`
-  - Cancellation: `/t/{table.qr_token}/receipt?txn_id={txn_id}&cancelled=1&device={device_token}`
-- **Active Verification (`POST /api/v1/orders/{session_id}/verify/{txn_id}`):**
-  - When the customer returns with `verify=1`, `ReceiptPage.jsx` triggers immediate verification.
-  - Server queries PayMongo's `GET /v1/checkout_sessions/{id}` to verify payment status.
-  - If paid, sets `Payment.status = PaymentStatus.PAID`, `Transaction.paid_at = now()`, and broadcasts live status update via WebSocket.
-- **Webhook Reconciliation (`POST /api/v1/webhooks/paymongo`):**
-  - Asynchronously receives `checkout_session.payment.paid` webhooks.
-  - Verifies HMAC signature using `PAYMONGO_WEBHOOK_SECRET` to prevent tampering.
-
-### 10.4 Session Identity Preservation (Phantom Device Prevention)
-When navigating off-site to PayMongo and redirecting back:
-1. **The SPA Lifecycle Problem:** A full-page browser navigation wipes React and Zustand in-memory state. If the returning request creates a new session device without an identifier, `device_count` falsely increments (e.g., displaying *"3 phones ordering together"* when only 1 physical phone exists) and forces `group_mode = True`.
-2. **The Multi-Layered Preservation Mechanism:**
-   - **URL Token Embedding:** `payment.py` embeds the current device's UUID token directly into the PayMongo return query string: `&device={device_token}`.
-   - **URL Query Extraction:** `sessionStore.js` (`recall()`) inspects `window.location.search` for `?device=`. If found, it immediately recovers and persists the identity to `localStorage` (`rb99.device`).
-   - **Case-Insensitive Reconciliation:** `recall()` normalizes `qr_token` comparisons with `.toLowerCase()` to guard against case variations across redirects.
-   - **Backend Device Lookup:** `open_session()` in `backend/app/services/session.py` matches the recovered `device_token` against existing `SessionDevice` records, reusing the existing device without creating phantom entries.
-
----
+The diner receives a ticket at submission. At the counter, staff find it by table or ticket and settle each share after checking the merchant reference and amount, receiving cash, or checking the card terminal. Staff manually enter the sale in the existing restaurant POS. The last settlement creates the kitchen slot and wakes the kitchen screen. The table session remains occupied until turnover.
 
 ## 10. Context-Aware Navigation Guidance (`useNavGuidance.js`)
 
@@ -753,8 +681,8 @@ Full localization across English (`en`), Filipino (`fil`), and Bisaya (`bis`):
 | Method | Path | Auth Required | Description | Request Body | Response |
 |---|---|---|---|---|---|
 | `POST` | `/api/v1/orders/{session_id}/quote` | CurrentDevice | Price cart preview with exact VAT/discount | `QuoteCreate` (`items`) | `QuoteRead` |
-| `POST` | `/api/v1/orders/{session_id}` | CurrentDevice | Place order, issue queue ticket & initiate PayMongo | `OrderCreate` (`items, payment_method, language, origin_url`) | `ReceiptRead` (201) |
-| `POST` | `/api/v1/orders/{session_id}/verify/{txn_id}` | CurrentDevice | Verify online payment via PayMongo API & mark paid | None | `ReceiptRead` |
+| `POST` | `/api/v1/orders/{session_id}` | CurrentDevice | Place order, issue queue ticket | `OrderCreate` (`items, payment_method, language, origin_url`) | `ReceiptRead` (201) |
+| `POST` | `/api/v1/orders/{session_id}/{txn_id}/shares/{payment_id}` | CurrentDevice | Submit payment choice or wallet reference | `ShareChoice` | `ReceiptRead` |
 | `GET` | `/api/v1/orders/{session_id}/receipt/{txn_id}` | CurrentDevice | Retrieve receipt details | None | `ReceiptRead` |
 | `GET` | `/api/v1/orders/{session_id}/latest` | CurrentDevice | Get live status of table's active orders | None | `list[OrderStatusRead]` |
 | `GET` | `/api/v1/transactions` | AdminStaff | List full financial transactions | None | `list[TransactionRead]` |
@@ -775,14 +703,9 @@ Full localization across English (`en`), Filipino (`fil`), and Bisaya (`bis`):
 | `POST` | `/api/v1/analytics/apriori/run` | AdminStaff | Trigger on-demand Apriori rule generation | None | `AprioriRunRead` |
 | `GET` | `/api/v1/analytics/verifications` | AdminStaff | Audit trail of priority declarations | None | `list[VerificationRow]` |
 
-### 13.7 POS Integration Bridge (`/api/v1/pos`)
-| Method | Path | Auth Required | Description | Request Body | Response |
-|---|---|---|---|---|---|
-| `POST` | `/api/v1/pos/register/inbox` | None | Simulated register terminal endpoint | Raw POS payload dict | `RegisterAck` (`receipt_no, duplicate`) |
-| `GET` | `/api/v1/pos/register/{txn_id}` | CurrentStaff | Inspect register record for transaction | None | Held receipt status |
-| `POST` | `/api/v1/pos/transmit/{txn_id}` | CurrentStaff | Manually trigger POS transmission | None | `TransmitResult` |
-| `GET` | `/api/v1/pos/transmissions` | AdminStaff | List all outbound transmission logs | None | `list[TransmissionRead]` |
-| `GET` | `/api/v1/pos/status` | AdminStaff | Get POS bridge health & average latency | None | `BridgeStatus` |
+### 13.7 Cashier
+
+Staff retrieve pending tickets with `GET /api/v1/queue/cashier`, visually verify a discount claim with `POST /api/v1/queue/{txn_id}/verification` and settle a share with `POST /api/v1/queue/{txn_id}/payment`. The cashier subscribes to `/ws/cashier`.
 
 ### 13.8 WebSockets (`/ws`)
 | Path | Protocol | Auth Requirement | Broadcast Trigger |
@@ -812,7 +735,7 @@ Full localization across English (`en`), Filipino (`fil`), and Bisaya (`bis`):
 ## 15. Complete Repository File Structure
 
 ```
-QR-Ordering-System-POS-Integrated_Shaxian/
+ramyeonbar99-ordering/
 ├── .env                              # Active environment variables
 ├── .env.example                      # Template environment variables
 ├── .gitignore                        # Git exclusion rules
@@ -852,7 +775,6 @@ QR-Ordering-System-POS-Integrated_Shaxian/
 │   │   │   ├── auth.py               # Staff login, logout, me endpoints
 │   │   │   ├── menu.py               # Categories & menu items CRUD
 │   │   │   ├── orders.py             # Order placement, quoting, transactions list
-│   │   │   ├── pos.py                # POS bridge, simulated register, transmission log
 │   │   │   ├── queue.py              # Kitchen queue, status updates, cash payment
 │   │   │   ├── realtime.py           # WebSocket handlers (/ws/orders & /ws/kitchen)
 │   │   │   ├── recommendations.py    # Recommendation fetch & analytics endpoints
@@ -864,7 +786,6 @@ QR-Ordering-System-POS-Integrated_Shaxian/
 │   │   │   ├── fields.py             # Sanitized input constraint types (alpha, price)
 │   │   │   ├── menu.py               # Category & menu item read/write schemas
 │   │   │   ├── order.py              # Transaction summary schemas
-│   │   │   ├── pos.py                # POS transmission & register ack schemas
 │   │   │   ├── queue.py              # Kitchen queue entry & status schemas
 │   │   │   ├── recommendation.py     # Recommendation suggestions & event schemas
 │   │   │   └── session.py            # Session open & declaration schemas
@@ -911,7 +832,6 @@ QR-Ordering-System-POS-Integrated_Shaxian/
 │       │   ├── client.js             # Base fetch wrapper with error handling
 │       │   ├── menu.js               # Categories & items API calls
 │       │   ├── orders.js             # Quote & order placement API calls
-│       │   ├── pos.js                # POS bridge status & transmission API calls
 │       │   ├── queue.js              # Kitchen queue status & payment API calls
 │       │   ├── recommendations.js    # Recommendation & telemetry API calls
 │       │   ├── sessions.js           # Session open & declaration API calls
@@ -954,7 +874,6 @@ QR-Ordering-System-POS-Integrated_Shaxian/
 │       │   │   ├── ToastRegion.jsx   # Top-right / bottom-center toast viewport container
 │       │   │   └── ViewToggle.jsx    # Grid tile vs table list view switch
 │       │   └── staff/                # Kitchen & Counter Staff Specific Components
-│       │       ├── CashierConfirmModal # Payment collection & ID verification dialog
 │       │       ├── QueueHero.jsx     # Large active ticket view with advance controls
 │       │       └── QueueList.jsx     # Active kitchen queue ticket list
 │       ├── hooks/                    # Custom React Hooks (Confusion, Guidance, WS)
@@ -974,7 +893,6 @@ QR-Ordering-System-POS-Integrated_Shaxian/
 │       │   │   ├── CategoriesPage    # Menu category list & CRUD
 │       │   │   ├── DashboardPage     # Sales metrics, KPIs, Apriori manual runner
 │       │   │   ├── MenuPage.jsx      # Menu items list & CRUD
-│       │   │   ├── PosPage.jsx       # POS integration bridge & transmission log
 │       │   │   ├── TransactionsPage  # Audited transaction records & tax breakdowns
 │       │   │   └── VerificationsPage # Senior/PWD ID verification compliance log
 │       │   ├── customer/             # Customer Phone Screens
@@ -1107,13 +1025,11 @@ The system build is verified complete when all 18 sequential steps execute flawl
 11. **Priority Self-Declaration:** Tap **Priority Assistance** $\to$ select **Senior Citizen**. UI instantly switches to accessible mode (20px type, single column, 60px tap targets).
 12. **Cart Management:** Add dishes to cart. Adjust quantities; subtotals calculate accurately.
 13. **Confusion Detection & Apriori Recommendations:** Linger on a menu dish for 45s (or 3s with demo flag) and navigate back 3 times. Apriori recommendation bottom-sheet overlay appears with suggestions tailored to the `priority` segment.
-14. **Checkout & Quotation (Dual Payment Flow):** Proceed to checkout. Screen displays live quote with 20% statutory discount and VAT exemption.
-    - *Option A (Pay at Cashier):* Choose **Pay at cashier**. Digital receipt appears immediately with daily rolling queue number (e.g., `Q-001`) with payment status `pending`.
-    - *Option B (Pay Online via PayMongo):* Choose **Pay Online (GCash / Card)**. The diner is seamlessly redirected to PayMongo's secure payment checkout. After completing payment (or test authorization), PayMongo redirects back to `/t/{qr_token}/receipt?verify=1&device={device_token}`. The receipt page actively verifies the settlement, confirms the paid status with a green toast, and preserves device identity without bumping `device_count` or spawning phantom devices.
-15. **Kitchen Arrival:** Log into `/staff/queue` as service crew. Customer's order is in the queue, badged with priority, positioned ahead of standard orders.
-16. **Live Real-Time Status Push:** Mark ticket **Preparing**. **The customer's phone updates its timeline stepper instantly over WebSocket without a browser refresh.**
-17. **Order Completion & Cash Settlement:** Mark ticket **Ready**, then **Completed**. Click ticket and confirm cash payment. Order is marked paid and automatically transmits to the POS bridge.
-18. **Admin Transaction & Audit Review:** In Admin console, navigate to `/admin/transactions` and `/admin/pos`. Transaction appears with balanced VAT-exempt sales and discount columns, and transmission log shows POS acknowledgment.
+14. Submit a ticket and check its shares on the cashier screen.
+15. Verify a printed merchant QR reference or collect the counter payment. An outstanding share keeps the ticket out of preparation.
+16. Advance the paid ticket to preparing and ready for table delivery. Confirm the updates on each diner phone.
+17. Deliver to the displayed table and mark the ticket delivered.
+18. Review the sale in transaction history and turn over the table after the diners leave.
 
 ---
 

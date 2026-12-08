@@ -1,16 +1,19 @@
 import { Plus } from 'lucide-react';
 import { motion } from 'motion/react';
-import { Suspense, lazy, useCallback, useRef, useState } from 'react';
+import { lazy, useEffect, useCallback, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
+import { DWELL_THRESHOLD_SEC, DWELL_VISIBILITY_RATIO } from '../../lib/confusionConfig';
 import { peso } from '../../lib/format';
 import { useDragTilt } from '../../hooks/useDragTilt';
+import { useMenuPhoto } from '../../hooks/useMenuPhoto';
 import { useShowcase } from '../../hooks/useShowcase';
-import { menuDepthUrl, menuImageUrl } from '../../lib/menuImage';
+import { menuDepthUrl } from '../../lib/menuImage';
 import { MOVE } from '../../lib/motion';
 import { useUiStore } from '../../store/uiStore';
 import Badge from '../shared/Badge';
 import DishPlaceholder from '../shared/DishPlaceholder';
+import ShowcaseBoundary from './ShowcaseBoundary';
 
 const DishView = lazy(() => import('./DishView'));
 
@@ -20,11 +23,35 @@ export default function MenuItemCard({
   description,
   onAdd,
   onOpen,
-  observeItem,
+  recordDwell,
   trackAdd,
 }) {
   const { t } = useTranslation();
-  const src = menuImageUrl(item.image_filename);
+  const { src, onError: onPhotoError } = useMenuPhoto(item.image_filename);
+  const card = useRef(null);
+  useEffect(() => {
+    if (!recordDwell) return;
+    let timer;
+    let visible = false;
+    const arm = () => {
+      clearTimeout(timer);
+      if (visible && !document.hidden) {
+        timer = setTimeout(() => recordDwell(item.item_id, DWELL_THRESHOLD_SEC), DWELL_THRESHOLD_SEC * 1000);
+      }
+    };
+    const observer = new IntersectionObserver(([entry]) => {
+      visible = entry.intersectionRatio >= DWELL_VISIBILITY_RATIO;
+      arm();
+    }, { threshold: DWELL_VISIBILITY_RATIO });
+    observer.observe(card.current);
+    document.addEventListener('visibilitychange', arm);
+    return () => {
+      clearTimeout(timer);
+      observer.disconnect();
+      document.removeEventListener('visibilitychange', arm);
+    };
+  }, [item.item_id, recordDwell]);
+
   const photo = useRef(null);
   const photoBox = useRef(null);
   const menuSize = useUiStore((state) => state.display.menuSize);
@@ -35,7 +62,7 @@ export default function MenuItemCard({
   const markReady = useCallback(() => setReady(true), []);
 
   return (
-    <article className="menu-card" data-item-id={item.item_id} ref={observeItem}>
+    <article ref={card} className="menu-card" data-item-id={item.item_id}>
       <button
         type="button"
         className="menu-card-tap"
@@ -50,12 +77,20 @@ export default function MenuItemCard({
           {...(showcase && !steadyTaps ? handlers : {})}
         >
           {src ? (
-            <motion.img ref={photo} src={src} alt="" loading="lazy" layout transition={MOVE} />
+            <motion.img
+              ref={photo}
+              src={src}
+              alt=""
+              loading="lazy"
+              onError={onPhotoError}
+              layout
+              transition={MOVE}
+            />
           ) : (
             <DishPlaceholder />
           )}
           {showcase ? (
-            <Suspense fallback={null}>
+            <ShowcaseBoundary>
               <DishView
                 track={photoBox}
                 image={src}
@@ -64,7 +99,7 @@ export default function MenuItemCard({
                 tilt={tilt}
                 onReady={markReady}
               />
-            </Suspense>
+            </ShowcaseBoundary>
           ) : null}
         </motion.div>
         <div className="menu-card-body">

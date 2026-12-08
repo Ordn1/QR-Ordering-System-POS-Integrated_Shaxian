@@ -23,7 +23,7 @@ PURPOSE = {
  "staff_accounts":"Login credentials for the Service Crew and System Administrator roles. Passwords are never stored in plaintext.",
  "categories":"Menu category records and the order their tabs appear in. Referenced by menu_items.",
  "menu_items":"Every orderable item: the optional register code the cashier keys into the shop register (pos_code, staff-facing only), English, Filipino and Bisaya names plus the Korean name, price, photo, and the nutrition and allergen disclosures required by the Menu Information Module.",
- "sessions":"One ordering interaction from QR scan to checkout. Anchors transactions, devices, analytics and priority declarations. Demographic fields are populated by direct user input, never by a camera. end_reason records why it closed: every order paid, idle or long-settled timeout, a new diner starting over at the table, or a staff reset.",
+ "sessions":"One ordering interaction from QR scan to checkout. Anchors transactions, devices, analytics and priority declarations. Demographic fields are populated by direct user input, never by a camera. end_reason records why it closed: staff turnover or an empty, idle session timeout; historical reasons remain readable.",
  "session_devices":"Every phone that joins a table session, plus any senior or PWD diner a phone adds who has no phone of their own. A Standard or single-device Priority session has one phone row; a Group session has two or more, enabling split-bill attribution. Each phone also keeps its own display settings: menu size, high contrast and bigger buttons.",
  "transactions":"Every placed order with its full tax and discount breakdown. Parent of transaction_items, payments and kitchen_queue, and the source read by the Apriori batch job.",
  "transaction_items":"Line items per transaction. The direct source of the market baskets used in Apriori computation.",
@@ -31,7 +31,7 @@ PURPOSE = {
  "payments":"One or more payment records per transaction, supporting both single-payer orders and split Group sessions. tender records how a counter payment was taken: cash, GCash from the counter QR standee, or card on the counter terminal.",
  "apriori_rules":"Association rules mined by the Apriori batch job from completed transactions, segmented by session_type and read at recommendation time.",
  "analytics_events":"Every interaction event from the React client. Primary source for the confusion-trigger and recommendation-acceptance rates. Not seeded: rows come only from real sessions.",
- "priority_verification_log":"One row per phone that declares priority status. A senior or PWD discount stays provisional until the cashier checks the ID: a verified check records the last four digits, cardholder and issuing LGU; a rejected check clears discount_eligible. Contains no image or biometric data.",
+ "priority_verification_log":"One row per phone that declares priority status. The cashier visually checks the physical ID and records the outcome, staff member and time. Contains no image or biometric data.",
  "audit_log":"System action trail — staff record changes and outbound POS transmissions, with before/after state captured as JSON.",
  "assistance_requests":"A diner asking a crew member to come to the table, from the Help sheet or by accepting the menu's offer. One open request per phone; a crew member's acknowledgement answers the whole table.",
 }

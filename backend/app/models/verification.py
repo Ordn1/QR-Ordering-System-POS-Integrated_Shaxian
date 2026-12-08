@@ -14,10 +14,6 @@ class PriorityVerificationLog(Base):
             "declared_status <> 'standard'",
             name="chk_priority_verification_log_not_standard",
         ),
-        sa.CheckConstraint(
-            "id_last4 ~ '^[0-9]{4}$'",
-            name="chk_priority_verification_log_id_last4_format",
-        ),
         sa.UniqueConstraint(
             "session_id",
             "device_id",
@@ -49,9 +45,6 @@ class PriorityVerificationLog(Base):
         nullable=False,
         server_default=sa.false(),
     )
-    id_last4: Mapped[str | None] = mapped_column(sa.CHAR(4))
-    cardholder_name: Mapped[str | None] = mapped_column(sa.String(80))
-    issuing_lgu: Mapped[str | None] = mapped_column(sa.String(50))
     verified_by: Mapped[str | None] = mapped_column(
         sa.String(8),
         sa.ForeignKey("staff_accounts.staff_id", ondelete="RESTRICT"),

@@ -1,8 +1,7 @@
-import { Ban, RefreshCw, Send } from 'lucide-react';
+import { Ban, RefreshCw } from 'lucide-react';
 import { useCallback, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
-import { transmit } from '../../api/pos';
 import {
   getTransaction,
   listTransactions,
@@ -28,7 +27,6 @@ export default function TransactionsPage() {
   const [voiding, setVoiding] = useState(null);
   const [voidReason, setVoidReason] = useState('Customer cancelled before preparation.');
   const [voidBusy, setVoidBusy] = useState(false);
-  const [pushingId, setPushingId] = useState(null);
   const paged = usePagination(rows);
 
   const load = useCallback(
@@ -53,24 +51,6 @@ export default function TransactionsPage() {
       toast.error(error.message);
     } finally {
       setLoadingDetail(false);
-    }
-  }
-
-  async function handlePushPos(row) {
-    setPushingId(row.txn_id);
-    try {
-      const result = await transmit(row.txn_id);
-      if (result.status === 'acknowledged') {
-        toast.success(
-          `Transmitted ${queueLabel(row.queue_number)} to POS (${result.receipt_no}).`,
-        );
-      } else {
-        toast.error(result.detail || 'POS transmission failed.');
-      }
-    } catch (error) {
-      toast.error(error.message);
-    } finally {
-      setPushingId(null);
     }
   }
 
@@ -142,14 +122,6 @@ export default function TransactionsPage() {
           {row.status !== 'voided' ? (
             <>
               <Button
-                variant="secondary"
-                icon={Send}
-                loading={pushingId === row.txn_id}
-                onClick={() => handlePushPos(row)}
-              >
-                POS
-              </Button>
-              <Button
                 variant="ghost"
                 icon={Ban}
                 onClick={() => {
@@ -206,16 +178,6 @@ export default function TransactionsPage() {
           onClose={() => setViewing(null)}
           footer={
             <>
-              {viewing.status !== 'voided' ? (
-                <Button
-                  variant="secondary"
-                  icon={Send}
-                  loading={pushingId === viewing.txn_id}
-                  onClick={() => handlePushPos(viewing)}
-                >
-                  Transmit to POS
-                </Button>
-              ) : null}
               <Button
                 variant="primary"
                 data-modal-cancel="true"

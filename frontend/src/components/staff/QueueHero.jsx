@@ -1,8 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Ban, ChefHat, Clock, CheckCircle2, CreditCard, ShieldCheck } from 'lucide-react';
+import { Ban, ChefHat, Clock, CheckCircle2 } from 'lucide-react';
 
-import * as queueApi from '../../api/queue';
 import { voidTransaction } from '../../api/transactions';
 import { peso, queueLabel } from '../../lib/format';
 import { groupByCode } from '../../lib/registerCodes';
@@ -31,14 +30,10 @@ function elapsedMinutes(since, now) {
   return mins;
 }
 
-export default function QueueHero({ entry, busy, onAdvance, onConfirmPayment }) {
+export default function QueueHero({ entry, busy, onAdvance }) {
   const { t } = useTranslation();
   const since = entry?.prep_started_at ?? entry?.entered_queue_at;
   const [now, setNow] = useState(0);
-  const [verifying, setVerifying] = useState(false);
-  const [savingVerif, setSavingVerif] = useState(false);
-  const [revoking, setRevoking] = useState(false);
-  const [localVerified, setLocalVerified] = useState(false);
   const [voiding, setVoiding] = useState(false);
   const [voidReason, setVoidReason] = useState('Customer cancelled before preparation.');
   const [voidBusy, setVoidBusy] = useState(false);
@@ -47,10 +42,6 @@ export default function QueueHero({ entry, busy, onAdvance, onConfirmPayment }) 
     const timer = setInterval(() => setNow(Date.now()), 1000);
     return () => clearInterval(timer);
   }, []);
-
-  useEffect(() => {
-    setLocalVerified(Boolean(entry?.id_verified));
-  }, [entry?.txn_id, entry?.id_verified]);
 
   const clock = since ? elapsed(since, now) : '00:00:00';
   const mins = since ? elapsedMinutes(since, now) : 0;
@@ -68,45 +59,11 @@ export default function QueueHero({ entry, busy, onAdvance, onConfirmPayment }) 
     );
   }
 
-  const awaitingCash =
-    entry.payment_status === 'pending' ||
-    (entry.payment_method === 'cashier' && entry.payment_status !== 'paid');
-
-  const needsIdCheck = (entry.pending_verifications?.length ?? 0) > 0;
-
   const statusStage = entry.status === 'preparing'
     ? t('staff.nowPreparing')
     : entry.status === 'ready'
       ? t('staff.stageReady')
       : t('staff.upNext');
-
-  async function submitVerification() {
-    setSavingVerif(true);
-    try {
-      await queueApi.verifyPriorityId(entry.txn_id);
-      setLocalVerified(true);
-      setVerifying(false);
-      toast.success(`Verified ${entry.declared_priority_status.toUpperCase()} ID for ${queueLabel(entry.queue_number)}.`);
-    } catch (error) {
-      toast.error(error.message);
-    } finally {
-      setSavingVerif(false);
-    }
-  }
-
-  async function handleRevokeDiscount() {
-    setRevoking(true);
-    try {
-      await queueApi.revokePriorityDiscount(entry.txn_id);
-      setVerifying(false);
-      toast.success(`Reverted ${queueLabel(entry.queue_number)} to standard price (no valid ID presented).`);
-      window.location.reload();
-    } catch (error) {
-      toast.error(error.message);
-    } finally {
-      setRevoking(false);
-    }
-  }
 
   async function handleVoidOrder() {
     if (!voidReason.trim()) {
@@ -135,24 +92,12 @@ export default function QueueHero({ entry, busy, onAdvance, onConfirmPayment }) 
         )}
       </div>
 
-      <p className="queue-hero-number numeric">{queueLabel(entry.queue_number)}</p>
+      <h2 className="queue-table-number numeric">{t('staff.tableNumber', { number: entry.table_number })}</h2>
+      <p className="queue-ticket-number numeric">{queueLabel(entry.queue_number)}</p>
 
       <div className="queue-hero-meta">
         <Badge value={entry.declared_priority_status} />
-        {needsIdCheck ? (
-          <Badge
-            value={localVerified ? 'available' : 'pending'}
-            label={localVerified ? 'ID Verified' : 'ID Unverified'}
-          />
-        ) : null}
-        <span className="queue-hero-chip">🪑 {t('staff.tableNumber', { number: entry.table_number })}</span>
         <span className="queue-hero-chip">🍽 {t('staff.itemCount', { count: entry.item_count })}</span>
-        {entry.payment_method && (
-          <span className="queue-hero-chip">
-            <CreditCard size={12} />
-            {entry.payment_method === 'cashier' ? 'Pay at counter' : 'Online'}
-          </span>
-        )}
       </div>
 
       <div className={`queue-hero-timer-block${isLate ? ' queue-hero-timer-block--late' : ''}`}>
@@ -188,17 +133,6 @@ export default function QueueHero({ entry, busy, onAdvance, onConfirmPayment }) 
           {entry.status === 'ready' ? <CheckCircle2 size={16} /> : <ChefHat size={16} />}
           {t(ACTION_KEY[entry.status])}
         </Button>
-        {awaitingCash ? (
-          <Button variant="secondary" loading={busy} onClick={() => onConfirmPayment(entry)}>
-            {t('staff.confirmCash')}
-          </Button>
-        ) : null}
-        {needsIdCheck ? (
-          <Button variant="secondary" onClick={() => setVerifying(true)}>
-            <ShieldCheck size={16} />
-            Verify Senior / PWD ID
-          </Button>
-        ) : null}
         {entry.status === 'pending' ? (
           <Button variant="ghost" onClick={() => setVoiding(true)}>
             <Ban size={16} />
@@ -206,40 +140,6 @@ export default function QueueHero({ entry, busy, onAdvance, onConfirmPayment }) 
           </Button>
         ) : null}
       </div>
-
-      {verifying ? (
-        <Modal
-          title={`Verify ${entry.declared_priority_status.toUpperCase()} ID · ${queueLabel(entry.queue_number)}`}
-          size="small"
-          onClose={() => setVerifying(false)}
-          footer={
-            <div className="id-check-footer">
-              <Button
-                variant="primary"
-                icon={ShieldCheck}
-                loading={savingVerif}
-                disabled={revoking}
-                onClick={submitVerification}
-              >
-                {t('staff.idConfirmLegit')}
-              </Button>
-              <Button
-                variant="secondary"
-                loading={revoking}
-                disabled={savingVerif}
-                onClick={handleRevokeDiscount}
-              >
-                No Valid ID — Revert Price
-              </Button>
-              <Button variant="ghost" data-modal-cancel="true" onClick={() => setVerifying(false)}>
-                {t('common.cancel')}
-              </Button>
-            </div>
-          }
-        >
-          <p className="cash-id-prompt">{t('staff.idLookPrompt')}</p>
-        </Modal>
-      ) : null}
 
       {voiding ? (
         <Modal

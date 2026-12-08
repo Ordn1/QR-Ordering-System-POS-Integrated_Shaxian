@@ -7,8 +7,6 @@ import {
   CONFUSION_COOLDOWN_SEC,
   CONFUSION_MAX_PER_SESSION,
   CONFUSION_WINDOW_SEC,
-  DWELL_THRESHOLD_SEC,
-  DWELL_VISIBILITY_RATIO,
   REQUIRED_SIGNALS,
 } from '../lib/confusionConfig';
 import { recall, remember } from '../lib/sessionMemory';
@@ -28,6 +26,8 @@ export function useConfusionSignals({
   sessionId,
   language,
   cart,
+  cartCount,
+  pathname,
   activeCategory,
   triggerCount,
   lastTriggerAt,
@@ -48,18 +48,11 @@ export function useConfusionSignals({
   }, [cart]);
 
   const active = useRef(new Map());
-  const dwelt = useRef(new Set());
-  const backCount = useRef(0);
-  const backFired = useRef(false);
+  const backTimes = useRef([]);
   const visited = useRef(new Set());
   const lastCategory = useRef(null);
-  const armedAt = useRef(null);
-  const previousCount = useRef(cart.length);
   const triggers = useRef(0);
   const lastTrigger = useRef(0);
-  const observers = useRef(new Map());
-  const timers = useRef(new Map());
-
   useEffect(() => {
     triggers.current = triggerCount ?? 0;
     lastTrigger.current = lastTriggerAt ? new Date(lastTriggerAt).getTime() : 0;
@@ -102,13 +95,12 @@ export function useConfusionSignals({
       triggers.current += 1;
       lastTrigger.current = now;
 
-      if (dismissedBefore(dismissedKey)) {
-        escalateRef.current?.();
-        return;
-      }
-
-      fetchRecommendations(sessionId, cartRef.current, language)
+      fetchRecommendations(sessionId, cartRef.current, language, firing, dismissedBefore(dismissedKey))
         .then((response) => {
+          if (response.offer_assistance) {
+            escalateRef.current?.();
+            return;
+          }
           if (response.suggestions.length === 0) {
             return;
           }
@@ -124,127 +116,39 @@ export function useConfusionSignals({
     [dismissedKey, language, log, sessionId],
   );
 
-  const fireOnce = useCallback(
-    (name, detail) => {
-      if (active.current.has(name)) {
-        return;
-      }
-      evaluate(name, detail);
-    },
-    [evaluate],
-  );
-
-  const evaluateRepeatable = useCallback(
-    (name, detail) => {
-      evaluate(name, detail);
-    },
-    [evaluate],
-  );
   const recordBack = useCallback(() => {
-    backCount.current += 1;
-    if (backCount.current >= BACKNAV_THRESHOLD && !backFired.current) {
-      backFired.current = true;
-      fireOnce('back', {});
+    const now = Date.now();
+    backTimes.current = [...backTimes.current.filter((at) => now - at < CONFUSION_WINDOW_SEC * 1000), now];
+    if (backTimes.current.length >= BACKNAV_THRESHOLD) {
+      backTimes.current = [];
+      evaluate('back', {});
     }
-  }, [fireOnce]);
-
-  const recordBackRef = useRef(recordBack);
-
+  }, [evaluate]);
+  const previousCount = useRef(cartCount);
+  const emptiedAt = useRef(null);
   useEffect(() => {
-    recordBackRef.current = recordBack;
-  }, [recordBack]);
-
-  useEffect(() => {
-    function onPopState() {
-      recordBackRef.current();
-    }
-    window.addEventListener('popstate', onPopState);
-    return () => window.removeEventListener('popstate', onPopState);
-  }, []);
-
-  useEffect(() => {
-    const count = cart.length;
-    if (previousCount.current > 0 && count === 0) {
-      armedAt.current = Date.now();
-    }
-    if (count > previousCount.current) {
+    if (cartCount > previousCount.current) {
       active.current.clear();
-      armedAt.current = null;
+      backTimes.current = [];
+      emptiedAt.current = null;
+    } else if (previousCount.current && !cartCount && pathname.endsWith('/cart')) {
+      emptiedAt.current = Date.now();
     }
-    previousCount.current = count;
-  }, [cart]);
+    previousCount.current = cartCount;
+    if (pathname.endsWith('/menu') && emptiedAt.current !== null) {
+      if (Date.now() - emptiedAt.current <= CART_ABANDON_REARM_SEC * 1000) evaluate('abandon', {});
+      emptiedAt.current = null;
+    }
+  }, [cartCount, pathname, evaluate]);
+  const recordDwell = useCallback((item_id, dwell_seconds) =>
+    evaluate('dwell', { item_id, dwell_seconds }), [evaluate]);
 
   useEffect(() => {
-    if (!activeCategory || activeCategory === lastCategory.current) {
-      return;
-    }
-
-    const returning = visited.current.has(activeCategory);
+    if (!activeCategory || activeCategory === lastCategory.current) return;
+    if (visited.current.has(activeCategory)) evaluate('revisit', {});
     visited.current.add(activeCategory);
     lastCategory.current = activeCategory;
-
-    if (
-      armedAt.current !== null &&
-      Date.now() - armedAt.current < CART_ABANDON_REARM_SEC * 1000
-    ) {
-      armedAt.current = null;
-      fireOnce('abandon', {});
-    }
-    if (returning) {
-      evaluateRepeatable('revisit', {});
-    }
-  }, [activeCategory, fireOnce, evaluateRepeatable]);
-
-  const observeItem = useCallback(
-    (element) => {
-      if (!element) {
-        return;
-      }
-      const itemId = element.dataset.itemId;
-      if (observers.current.has(itemId)) {
-        return;
-      }
-
-      const observer = new IntersectionObserver(
-        ([entry]) => {
-          if (entry.isIntersecting) {
-            if (!timers.current.has(itemId) && !dwelt.current.has(itemId)) {
-              timers.current.set(
-                itemId,
-                setTimeout(() => {
-                  dwelt.current.add(itemId);
-                  timers.current.delete(itemId);
-                  fireOnce('dwell', {
-                    item_id: itemId,
-                    dwell_seconds: DWELL_THRESHOLD_SEC,
-                  });
-                }, DWELL_THRESHOLD_SEC * 1000),
-              );
-            }
-          } else {
-            clearTimeout(timers.current.get(itemId));
-            timers.current.delete(itemId);
-          }
-        },
-        { threshold: DWELL_VISIBILITY_RATIO },
-      );
-
-      observer.observe(element);
-      observers.current.set(itemId, observer);
-    },
-    [fireOnce],
-  );
-
-  useEffect(() => {
-    const running = observers.current;
-    const pending = timers.current;
-    return () => {
-      running.forEach((observer) => observer.disconnect());
-      running.clear();
-      pending.forEach((timer) => clearTimeout(timer));
-      pending.clear();
-    };
-  }, []);
+  }, [activeCategory, evaluate]);
 
   const accept = useCallback(
     (item) => {
@@ -260,5 +164,5 @@ export function useConfusionSignals({
     remember(dismissedKey, '1');
   }, [dismissedKey, log]);
 
-  return { suggestions, observeItem, recordBack, accept, dismiss };
+  return { suggestions, recordDwell, recordBack, accept, dismiss };
 }

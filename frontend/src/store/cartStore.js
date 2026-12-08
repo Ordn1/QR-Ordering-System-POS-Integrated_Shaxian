@@ -50,12 +50,15 @@ export const useCartStore = create((set, get) => ({
   setOrderingFor: (forDeviceId) => set({ orderingFor: ownerOf(forDeviceId) }),
 
   retainFor: (companionIds) =>
-    set((state) => ({
-      lines: state.lines.filter(
+    set((state) => {
+      const lines = state.lines.filter(
         (line) => line.for_device_id == null || companionIds.has(line.for_device_id),
-      ),
-      orderingFor: companionIds.has(state.orderingFor) ? state.orderingFor : null,
-    })),
+      );
+      return {
+        lines: lines.length === state.lines.length ? state.lines : lines,
+        orderingFor: companionIds.has(state.orderingFor) ? state.orderingFor : null,
+      };
+    }),
 
   clear: () => set({ lines: [] }),
 

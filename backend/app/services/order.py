@@ -155,7 +155,6 @@ def assert_reconciles(order: PricedOrder) -> None:
 
 async def next_queue_number(db: AsyncSession) -> int:
     """Reserve the next unique daily rolling queue number under an advisory lock held to commit."""
-    await queue_service.ensure_unique_queue_numbers(db)
     await db.execute(
         text("SELECT pg_advisory_xact_lock(hashtext('queue_number'))")
     )
@@ -205,15 +204,7 @@ def _share_payments(
     for owner, (net, discount) in totals.items():
         if net <= Decimal("0.00"):
             continue
-        if owner == payer.device_id:
-            owner_method = method
-            reference = "CASHIER-CONFIRMED" if method is PaymentMethod.CASHIER else None
-        elif owner in companion_ids:
-            owner_method = PaymentMethod.CASHIER
-            reference = "CASHIER-CONFIRMED"
-        else:
-            owner_method = PaymentMethod.CASHIER
-            reference = "AWAITING-CHOICE"
+        owner_method = method if owner == payer.device_id else PaymentMethod.CASHIER
         payments.append(
             Payment(
                 txn_id=transaction.txn_id,
@@ -222,7 +213,6 @@ def _share_payments(
                 amount=net,
                 discount_applied=discount,
                 status=PaymentStatus.PENDING,
-                aggregator_ref=reference,
                 paid_at=None,
             )
         )
@@ -231,155 +221,6 @@ def _share_payments(
     if active is None:
         active = next((p for p in payments if p.device_id in companion_ids), None)
     return payments, active
-
-
-async def find_open_table_transaction(
-    db: AsyncSession, session_id: int
-) -> Transaction | None:
-    ordering_session = await session_service.get_session(db, session_id)
-    if not ordering_session.group_mode:
-        return None
-
-    txns = list(
-        await db.scalars(
-            select(Transaction)
-            .where(
-                Transaction.session_id == session_id,
-                Transaction.status == TxnStatus.PENDING,
-            )
-            .order_by(Transaction.placed_at.desc())
-        )
-    )
-    for txn in txns:
-        payments = list(
-            await db.scalars(select(Payment).where(Payment.txn_id == txn.txn_id))
-        )
-        if not payments:
-            continue
-        has_awaiting_choice = any(
-            p.status != PaymentStatus.PAID and p.aggregator_ref == "AWAITING-CHOICE"
-            for p in payments
-        )
-        has_pending_online = any(
-            p.status != PaymentStatus.PAID and p.method is PaymentMethod.ONLINE
-            for p in payments
-        )
-        has_unsettled_multi_split = len(payments) > 1 and any(
-            p.status != PaymentStatus.PAID for p in payments
-        )
-        if has_awaiting_choice or has_pending_online or has_unsettled_multi_split:
-            return txn
-    return None
-
-
-async def _ensure_in_kitchen_queue(
-    db: AsyncSession, transaction: Transaction
-) -> None:
-    existing_slot = await db.scalar(
-        select(KitchenQueue).where(KitchenQueue.txn_id == transaction.txn_id)
-    )
-    if existing_slot is None:
-        await queue_service.place_in_queue(db, transaction)
-
-
-async def _append_device_items_to_transaction(
-    db: AsyncSession,
-    transaction: Transaction,
-    session_id: int,
-    device: SessionDevice,
-    live_lines: list[tuple[str, int]],
-    method: PaymentMethod,
-) -> Payment:
-    eligible = await session_service.discount_devices(db, session_id)
-    items_map = {
-        item.item_id: item
-        for item in await db.scalars(
-            select(MenuItem).where(
-                MenuItem.item_id.in_([item_id for item_id, _ in live_lines])
-            )
-        )
-    }
-
-    existing_tx_items = list(
-        await db.scalars(
-            select(TransactionItem).where(
-                TransactionItem.txn_id == transaction.txn_id
-            )
-        )
-    )
-    combined_cart: list[CartLine] = []
-    for tx_item in existing_tx_items:
-        combined_cart.append(
-            CartLine(
-                item_id=tx_item.item_id,
-                quantity=tx_item.quantity,
-                unit_price=tx_item.unit_price,
-                discount_eligible=tx_item.is_discounted,
-                device_id=tx_item.device_id,
-            )
-        )
-
-    new_cart_lines: list[CartLine] = []
-    for item_id, qty in live_lines:
-        item = items_map.get(item_id)
-        if item is None:
-            raise NotFoundError("An item in your cart is no longer on the menu.")
-        if not item.is_available:
-            raise BusinessRuleError(
-                f"{item.name_en} has just sold out. Remove it to continue."
-            )
-        line_obj = CartLine(
-            item_id=item.item_id,
-            quantity=qty,
-            unit_price=item.price,
-            discount_eligible=device.device_id in eligible,
-            device_id=device.device_id,
-        )
-        new_cart_lines.append(line_obj)
-        combined_cart.append(line_obj)
-
-    priced_new = price_order(new_cart_lines)
-    priced_combined = price_order(combined_cart)
-
-    for line in priced_new.lines:
-        db.add(
-            TransactionItem(
-                txn_id=transaction.txn_id,
-                item_id=line.item_id,
-                device_id=device.device_id,
-                quantity=line.quantity,
-                unit_price=line.unit_price,
-                subtotal=line.subtotal,
-                is_discounted=line.is_discounted,
-                discount_amount=line.discount_amount,
-            )
-        )
-
-    transaction.gross_amount = priced_combined.gross_amount
-    transaction.vatable_sales = priced_combined.vatable_sales
-    transaction.vat_exempt_sales = priced_combined.vat_exempt_sales
-    transaction.vat_amount = priced_combined.vat_amount
-    transaction.discount_amount = priced_combined.discount_amount
-    transaction.net_amount = priced_combined.net_amount
-    transaction.item_count = priced_combined.item_count
-
-    pay_row = Payment(
-        txn_id=transaction.txn_id,
-        device_id=device.device_id,
-        method=method,
-        amount=priced_new.net_amount,
-        discount_applied=priced_new.discount_amount,
-        status=PaymentStatus.PENDING,
-        aggregator_ref="CASHIER-CONFIRMED" if method is PaymentMethod.CASHIER else None,
-        paid_at=None,
-    )
-    db.add(pay_row)
-    await _ensure_in_kitchen_queue(db, transaction)
-    session_service.clear_device_cart(session_id, device.device_id)
-    await db.commit()
-    await db.refresh(transaction)
-    await db.refresh(pay_row)
-    return pay_row
 
 
 async def build_cart(
@@ -397,55 +238,6 @@ async def build_cart(
     if requested:
         await session_service.write_payer_carts(db, session_id, device, requested)
     payer_ids = await _payer_ids(db, session_id, device)
-
-    if checkout_scope in ("split", "table"):
-        open_txn = await find_open_table_transaction(db, session_id)
-        if open_txn is not None:
-            tx_rows = list(
-                await db.scalars(
-                    select(TransactionItem).where(
-                        TransactionItem.txn_id == open_txn.txn_id
-                    )
-                )
-            )
-            if checkout_scope == "split":
-                my_tx_rows = [r for r in tx_rows if r.device_id in payer_ids]
-                if my_tx_rows:
-                    return [
-                        CartLine(
-                            item_id=r.item_id,
-                            quantity=r.quantity,
-                            unit_price=r.unit_price,
-                            discount_eligible=r.is_discounted,
-                            device_id=r.device_id,
-                        )
-                        for r in my_tx_rows
-                    ]
-            else:
-                payments = list(
-                    await db.scalars(
-                        select(Payment).where(Payment.txn_id == open_txn.txn_id)
-                    )
-                )
-                paid_devices = {
-                    p.device_id
-                    for p in payments
-                    if p.status is PaymentStatus.PAID and p.device_id is not None
-                }
-                unpaid_tx_rows = [
-                    r for r in tx_rows if r.device_id not in paid_devices
-                ]
-                if unpaid_tx_rows:
-                    return [
-                        CartLine(
-                            item_id=r.item_id,
-                            quantity=r.quantity,
-                            unit_price=r.unit_price,
-                            discount_eligible=r.is_discounted,
-                            device_id=r.device_id,
-                        )
-                        for r in unpaid_tx_rows
-                    ]
 
     resolved = _resolve_lines(session_id, payer_ids, checkout_scope)
     if not resolved:
@@ -498,164 +290,18 @@ async def place_order(
     method: PaymentMethod,
     checkout_scope: str = "single",
 ) -> tuple[Transaction, Payment]:
-    """Price, queue and record an order (single, full-table, or multi-phone split)."""
+    """Freeze the submitted cart as a ticket. Further payments address its immutable shares."""
+    await session_service.lock_session(db, session_id)
+    effective_scope = checkout_scope
     ordering_session = await session_service.get_session(db, session_id)
-    if ordering_session.ended_at is not None:
-        raise BusinessRuleError("That table session has ended. Scan the QR code again.")
-
-    if requested:
-        await session_service.write_payer_carts(db, session_id, device, requested)
+    if ordering_session.group_mode and checkout_scope == "single":
+        effective_scope = "split"
     payer_ids = await _payer_ids(db, session_id, device)
     companion_ids = payer_ids - {device.device_id}
-
-    effective_scope = checkout_scope
-    if ordering_session.group_mode and effective_scope == "single":
-        effective_scope = "split"
-
-    if method is PaymentMethod.ONLINE:
-        pending = await session_service.pending_discount_devices(db, session_id)
-        covered = pending if effective_scope == "table" else pending & {device.device_id}
-        if covered:
-            raise BusinessRuleError(
-                "Discounted orders are paid at the cashier, where the ID is checked."
-            )
-
-    existing_txn = await find_open_table_transaction(db, session_id)
-
-    if effective_scope == "split" and existing_txn is not None:
-        companion_payment: Payment | None = None
-        for companion_id in sorted(companion_ids):
-            companion_lines = session_service.get_device_cart_lines(session_id, companion_id)
-            if companion_lines:
-                companion = await db.get(SessionDevice, companion_id)
-                companion_payment = await _append_device_items_to_transaction(
-                    db, existing_txn, session_id, companion, companion_lines, PaymentMethod.CASHIER
-                )
-
-        my_payment = await db.scalar(
-            select(Payment).where(
-                Payment.txn_id == existing_txn.txn_id,
-                Payment.device_id == device.device_id,
-            )
-        )
-        my_live_lines = session_service.get_device_cart_lines(session_id, device.device_id)
-
-        if my_payment is None:
-            if not my_live_lines and companion_payment is not None:
-                return existing_txn, companion_payment
-            if not my_live_lines:
-                raise BusinessRuleError(
-                    "Add an item to your cart first, or choose Pay Remaining Balance to settle the table."
-                )
-            my_payment = await _append_device_items_to_transaction(
-                db, existing_txn, session_id, device, my_live_lines, method
-            )
-            return existing_txn, my_payment
-
-        if my_payment.status is PaymentStatus.PAID:
-            if my_live_lines:
-                my_payment = await _append_device_items_to_transaction(
-                    db, existing_txn, session_id, device, my_live_lines, method
-                )
-            return existing_txn, my_payment
-
-        if my_payment.aggregator_ref == "CASHIER-CONFIRMED" and my_live_lines:
-            existing_txn = None
-        else:
-            # Update
-            my_payment.method = method
-            if method is PaymentMethod.CASHIER:
-                my_payment.aggregator_ref = "CASHIER-CONFIRMED"
-            await _ensure_in_kitchen_queue(db, existing_txn)
-            session_service.clear_device_cart(session_id, device.device_id)
-            await db.commit()
-            await db.refresh(existing_txn)
-            await db.refresh(my_payment)
-            return existing_txn, my_payment
-
-    if effective_scope == "table" and existing_txn is not None:
-        for dev_id in list(session_service._TABLE_CARTS.get(session_id, {}).keys()):
-            dev_lines = session_service.get_device_cart_lines(session_id, dev_id)
-            existing_dev_items = list(
-                await db.scalars(
-                    select(TransactionItem).where(
-                        TransactionItem.txn_id == existing_txn.txn_id,
-                        TransactionItem.device_id == dev_id,
-                    )
-                )
-            )
-            if dev_lines and not existing_dev_items:
-                dev_obj = await db.get(SessionDevice, dev_id)
-                if dev_obj is not None:
-                    await _append_device_items_to_transaction(
-                        db, existing_txn, session_id, dev_obj, dev_lines, method
-                    )
-
-        unpaid_payments = list(
-            await db.scalars(
-                select(Payment).where(
-                    Payment.txn_id == existing_txn.txn_id,
-                    Payment.status != PaymentStatus.PAID,
-                )
-            )
-        )
-        if unpaid_payments:
-            primary = unpaid_payments[0]
-            primary.device_id = device.device_id
-            primary.method = method
-            primary.amount = sum((p.amount for p in unpaid_payments), Decimal("0.00"))
-            primary.discount_applied = sum(
-                (p.discount_applied for p in unpaid_payments), Decimal("0.00")
-            )
-            if method is PaymentMethod.CASHIER:
-                primary.aggregator_ref = "CASHIER-CONFIRMED"
-            for extra in unpaid_payments[1:]:
-                await db.delete(extra)
-            await _ensure_in_kitchen_queue(db, existing_txn)
-            session_service.clear_table_cart(session_id)
-            await db.commit()
-            await db.refresh(existing_txn)
-            await db.refresh(primary)
-            return existing_txn, primary
-
-    resolved = _resolve_lines(session_id, payer_ids, effective_scope)
-    if not resolved:
-        raise BusinessRuleError("Your cart is empty. Add an item before checking out.")
-    if (
-        method is PaymentMethod.ONLINE
-        and effective_scope != "table"
-        and not any(owner == device.device_id for _, _, owner in resolved)
-    ):
-        raise BusinessRuleError(
-            "Only your own items can be paid online. Items for people without a phone "
-            "are paid at the cashier, where their ID is checked."
-        )
-
-    eligible = await session_service.discount_devices(db, session_id)
-    items = {
-        item.item_id: item
-        for item in await db.scalars(
-            select(MenuItem).where(MenuItem.item_id.in_([item_id for item_id, _, _ in resolved]))
-        )
-    }
-
-    cart_lines: list[CartLine] = []
-    for item_id, quantity, line_device_id in resolved:
-        item = items.get(item_id)
-        if item is None:
-            raise NotFoundError("An item in your cart is no longer on the menu.")
-        if not item.is_available:
-            raise BusinessRuleError(f"{item.name_en} has just sold out. Remove it to continue.")
-        cart_lines.append(
-            CartLine(
-                item_id=item.item_id,
-                quantity=quantity,
-                unit_price=item.price,
-                discount_eligible=line_device_id in eligible,
-                device_id=line_device_id,
-            )
-        )
-
+    cart_lines = await build_cart(db, session_id, device, requested, effective_scope)
+    declarations = await session_service.declarations_for(
+        db, session_id, {line.device_id for line in cart_lines}
+    )
     priced = price_order(cart_lines)
     queue_number = await next_queue_number(db)
 
@@ -668,7 +314,7 @@ async def place_order(
         discount_amount=priced.discount_amount,
         net_amount=priced.net_amount,
         item_count=priced.item_count,
-        is_priority=ordering_session.declared_priority_status is not PriorityStatus.STANDARD,
+        is_priority=any(log.declared_status != PriorityStatus.STANDARD for log in declarations),
         queue_number=queue_number,
     )
     db.add(transaction)
@@ -688,8 +334,6 @@ async def place_order(
         for line in priced.lines
     )
 
-    await queue_service.place_in_queue(db, transaction)
-
     if effective_scope == "table":
         active_payment = Payment(
             txn_id=transaction.txn_id,
@@ -698,24 +342,19 @@ async def place_order(
             amount=priced.net_amount,
             discount_applied=priced.discount_amount,
             status=PaymentStatus.PENDING,
-            aggregator_ref="CASHIER-CONFIRMED" if method is PaymentMethod.CASHIER else None,
             paid_at=None,
         )
         db.add(active_payment)
+    else:
+        shares, active_payment = _share_payments(transaction, priced, device, method, companion_ids)
+        db.add_all(shares)
+
+    await db.commit()
+    if effective_scope in ("split", "table"):
         session_service.clear_table_cart(session_id)
     else:
-        shares, active_payment = _share_payments(
-            transaction, priced, device, method, companion_ids
-        )
-        db.add_all(shares)
-        if effective_scope == "split":
-            session_service.clear_table_cart(session_id)
-        else:
-            for payer_id in payer_ids:
-                session_service.clear_device_cart(session_id, payer_id)
-
-    # Commit
-    await db.commit()
+        for payer_id in payer_ids:
+            session_service.clear_device_cart(session_id, payer_id)
     await db.refresh(transaction)
     if active_payment is not None:
         await db.refresh(active_payment)
@@ -813,6 +452,8 @@ def aggregate_payment_status(payments: list[Payment]) -> PaymentStatus:
         return PaymentStatus.PENDING
     if all(p.status is PaymentStatus.PAID for p in payments):
         return PaymentStatus.PAID
+    if any(p.status is PaymentStatus.VERIFYING for p in payments):
+        return PaymentStatus.VERIFYING
     if any(p.status is PaymentStatus.FAILED for p in payments):
         return PaymentStatus.FAILED
     return PaymentStatus.PENDING
@@ -823,7 +464,7 @@ async def get_receipt(
 ) -> tuple[Transaction, list[tuple[TransactionItem, MenuItem]], list[Payment]]:
     transaction = await db.get(Transaction, txn_id)
     if transaction is None:
-        raise NotFoundError("That receipt is no longer available.")
+        raise NotFoundError("That order ticket is no longer available.")
 
     rows = await db.execute(
         select(TransactionItem, MenuItem)
@@ -845,7 +486,6 @@ async def session_order_status(
     db: AsyncSession, session_id: int, current_device_id: int | None = None
 ) -> list[dict]:
     """List this table's orders and their live queue position, newest first."""
-    await queue_service.ensure_unique_queue_numbers(db)
     txns = list(
         await db.scalars(
             select(Transaction)
@@ -904,7 +544,7 @@ async def session_order_status(
             for p in txn_payments
         ]
 
-        is_held_split = shares_total > 1 and overall_status is not PaymentStatus.PAID
+        awaiting_payment = overall_status is not PaymentStatus.PAID
 
         result.append(
             {
@@ -916,7 +556,7 @@ async def session_order_status(
                     slots[txn.txn_id].queue_position
                     if txn.txn_id in slots
                     and slots[txn.txn_id].completed_at is None
-                    and not is_held_split
+                    and not awaiting_payment
                     else None
                 ),
                 "net_amount": txn.net_amount,
@@ -938,7 +578,6 @@ async def list_transactions(
     db: AsyncSession, limit: int = 100
 ) -> list[tuple[Transaction, Session, int]]:
     """List recent transactions with session metadata and table number, newest first."""
-    await queue_service.ensure_unique_queue_numbers(db)
     rows = await db.execute(
         select(Transaction, Session, Table.table_number)
         .join(Session, Session.session_id == Transaction.session_id)
@@ -950,11 +589,15 @@ async def list_transactions(
 
 
 # Update
+async def has_queue_slot(db: AsyncSession, txn_id: int) -> bool:
+    return await db.scalar(select(KitchenQueue.queue_id).where(KitchenQueue.txn_id == txn_id)) is not None
+
+
 async def void_transaction(
     db: AsyncSession, txn_id: int, reason: str, staff_id: str
 ) -> Transaction:
     """Void a transaction, remove it from active kitchen queue, and append to audit_log."""
-    transaction = await db.get(Transaction, txn_id)
+    transaction = await db.get(Transaction, txn_id, with_for_update=True)
     if transaction is None:
         raise NotFoundError("That transaction no longer exists.")
 

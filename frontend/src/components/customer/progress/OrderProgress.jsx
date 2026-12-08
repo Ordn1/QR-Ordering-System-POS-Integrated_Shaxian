@@ -22,7 +22,7 @@ import StageIllustration from './StageIllustration';
 
 const SOUNDS = { bell: playBell, chime: playChime, coin: playCoin, flare: playFlare, print: playPrint, stamp: playStamp };
 
-export default function OrderProgress({ stage, live = false, ahead = 0, queueLabel }) {
+export default function OrderProgress({ stage, verifying = false, live = false, ahead = 0, queueLabel }) {
   const { t } = useTranslation();
   const sound = useUiStore((state) => state.sound);
   const setSound = useUiStore((state) => state.setSound);
@@ -62,7 +62,7 @@ export default function OrderProgress({ stage, live = false, ahead = 0, queueLab
     setSound(!sound);
   }
 
-  const title = stage === 'unpaid' ? t('progress.unpaid') : t(`status.${stage}`);
+  const title = stage === 'unpaid' ? t(verifying ? 'status.pay_pending_verification' : 'status.pay_pending') : t(`status.${stage}`);
   const detail = stage === 'pending' && ahead > 0 ? t('progress.ahead', { count: ahead }) : t(`progress.detail.${stage}`);
   const soundLabel = t(sound ? 'progress.soundOff' : 'progress.soundOn');
 

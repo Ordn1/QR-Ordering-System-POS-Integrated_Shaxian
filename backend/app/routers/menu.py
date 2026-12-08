@@ -41,6 +41,11 @@ async def delete_category(cat_id: str, db: DbSession, staff: AdminStaff) -> None
     await menu_service.delete_category(db, cat_id)
 
 
+@router.get("/staff/items", response_model=list[MenuItemStaffRead])
+async def staff_items(db: DbSession, staff: AnyStaff):
+    return await menu_service.list_items(db)
+
+
 @router.get("/items", response_model=list[MenuItemRead])
 async def list_items(db: DbSession, available_only: bool = False) -> list[MenuItemRead]:
     items = await menu_service.list_items(db, available_only=available_only)

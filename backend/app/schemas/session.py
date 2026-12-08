@@ -56,7 +56,7 @@ class SessionCartLineWrite(BaseModel):
 
 
 class CompanionWrite(BaseModel):
-    display_name: DisplayName
+    display_name: DisplayName | None = None
     declared_status: PriorityStatus
 
     @field_validator("declared_status")
@@ -81,6 +81,7 @@ class SessionCartWrite(BaseModel):
 
 
 class DeviceCartLineRead(BaseModel):
+    image_filename: str | None = None
     item_id: str
     name: str
     quantity: int

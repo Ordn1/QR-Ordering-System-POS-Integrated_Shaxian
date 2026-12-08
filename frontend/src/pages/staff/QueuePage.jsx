@@ -3,7 +3,6 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import * as queueApi from '../../api/queue';
-import CashierConfirmModal from '../../components/staff/CashierConfirmModal';
 import QueueHero from '../../components/staff/QueueHero';
 import QueueList from '../../components/staff/QueueList';
 import { useWebSocket } from '../../hooks/useWebSocket';
@@ -24,7 +23,6 @@ export default function QueuePage() {
   const [rows, setRows] = useState([]);
   const [stage, setStage] = useState(null);
   const [selectedId, setSelectedId] = useState(null);
-  const [settling, setSettling] = useState(null);
   const [busy, setBusy] = useState(false);
   const [now, setNow] = useState(0);
 
@@ -53,7 +51,7 @@ export default function QueuePage() {
 
   useWebSocket(
     '/ws/kitchen',
-    useCallback((payload) => payload?.type === 'queue_changed' && load(), [load]),
+    useCallback((payload) => ['connected', 'queue_changed'].includes(payload?.type) && load(), [load]),
   );
 
   const byStage = useMemo(
@@ -139,7 +137,6 @@ export default function QueuePage() {
               entry={focus}
               busy={busy}
               onAdvance={advance}
-              onConfirmPayment={setSettling}
             />
           </motion.div>
         </AnimatePresence>
@@ -170,14 +167,6 @@ export default function QueuePage() {
         </section>
       </div>
 
-      {settling ? (
-        <CashierConfirmModal
-          key={settling.txn_id}
-          entry={settling}
-          onSettled={load}
-          onClose={() => setSettling(null)}
-        />
-      ) : null}
     </main>
   );
 }

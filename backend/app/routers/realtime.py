@@ -43,6 +43,7 @@ async def table_socket(websocket: WebSocket, session_id: int, device: str = "") 
         await manager.leave_table(session_id, websocket)
 
 
+@router.websocket("/ws/cashier")
 @router.websocket("/ws/kitchen")
 async def kitchen_socket(websocket: WebSocket) -> None:
     cookie = websocket.cookies.get(COOKIE_NAME)
@@ -66,9 +67,14 @@ async def kitchen_socket(websocket: WebSocket) -> None:
         return
 
     await websocket.accept()
-    await manager.join_kitchen(websocket)
+    cashier = websocket.url.path == "/ws/cashier"
+    if cashier:
+        manager.cashiers.add(websocket)
+    else:
+        await manager.join_kitchen(websocket)
     try:
         while True:
             await websocket.receive_text()
     except WebSocketDisconnect:
+        manager.cashiers.discard(websocket)
         await manager.leave_kitchen(websocket)

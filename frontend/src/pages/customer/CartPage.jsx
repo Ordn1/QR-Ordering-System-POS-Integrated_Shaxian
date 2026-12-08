@@ -1,9 +1,10 @@
 import { Split, UserPlus, Users } from 'lucide-react';
-import { Suspense, lazy, useCallback, useEffect, useState } from 'react';
+import { lazy, useCallback, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate, useOutletContext, useParams } from 'react-router-dom';
 
 import { fetchTableCart, syncDeviceCart } from '../../api/sessions';
+import ShowcaseBoundary from '../../components/customer/ShowcaseBoundary';
 import Button from '../../components/shared/Button';
 import Money from '../../components/shared/Money';
 import IconButton from '../../components/shared/IconButton';
@@ -40,14 +41,15 @@ export default function CartPage() {
     0,
   );
 
+  const sessionId = session?.session_id;
   const loadTableCart = useCallback(() => {
-    if (!session?.session_id) {
+    if (!sessionId) {
       return;
     }
-    fetchTableCart(session.session_id, i18n.language)
+    fetchTableCart(sessionId, i18n.language)
       .then(setTableCart)
       .catch(() => { });
-  }, [session?.session_id, i18n.language]);
+  }, [sessionId, i18n.language]);
 
   useEffect(() => {
     loadTableCart();
@@ -72,6 +74,10 @@ export default function CartPage() {
   );
 
   async function handleGoToCheckout(targetScope) {
+    if (tableCart?.active_txn_id && !lines.length) {
+      navigate(`/t/${qrToken}/receipt?txn_id=${tableCart.active_txn_id}`);
+      return;
+    }
     if (!session?.session_id) {
       return;
     }
@@ -80,7 +86,9 @@ export default function CartPage() {
       if (lines.length > 0) {
         await syncDeviceCart(session.session_id, cartPayload(lines), i18n.language);
       }
-    } catch {
+    } catch (error) {
+      toast.error(error.message);
+      return;
     } finally {
       setNavigating(false);
     }
@@ -115,9 +123,9 @@ export default function CartPage() {
       </div>
 
       {showcase ? (
-        <Suspense fallback={null}>
+        <ShowcaseBoundary>
           <CartTray lines={lines} />
-        </Suspense>
+        </ShowcaseBoundary>
       ) : null}
 
       {showSplitBanner && lines.length === 0 ? (

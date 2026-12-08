@@ -10,7 +10,7 @@ from app.models.enums import Language, PaymentMethod, PaymentStatus
 from app.schemas.checkout import (
     OrderCreate,
     PaymentShareRead,
-    QrPhCodeRead,
+    ShareChoice,
     QuoteCreate,
     QuoteRead,
     QuoteShareRead,
@@ -46,8 +46,6 @@ async def build_receipt(
     txn_id: int,
     language: str,
     current_device_id: int | None = None,
-    checkout_url: str | None = None,
-    fallback_to_cashier: bool = False,
 ) -> ReceiptRead:
     transaction, rows, payments = await order_service.get_receipt(db, txn_id)
     labels = await session_service.device_labels(db, {transaction.session_id})
@@ -68,6 +66,9 @@ async def build_receipt(
             device_id=p.device_id,
             **order_service.share_label(labels.get(p.device_id), current_device_id),
             is_me=p.device_id == current_device_id,
+            discount_status=session_service.discount_status(
+                [log for log in declarations if len(payments) == 1 or log.device_id == p.device_id]
+            ),
             amount=p.amount,
             method=p.method,
             status=p.status,
@@ -96,12 +97,6 @@ async def build_receipt(
         },
         payment_method=my_payment.method if my_payment else PaymentMethod.CASHIER,
         payment_status=overall_status,
-        checkout_url=checkout_url,
-        fallback_to_cashier=fallback_to_cashier,
-        qrph_pending=(
-            payment_service.is_qrph(my_payment)
-            and my_payment.status is not PaymentStatus.PAID
-        ),
         discount_status=session_service.discount_status(declarations),
         lines=[
             ReceiptLine(
@@ -161,8 +156,6 @@ async def quote_order(
     )
     line_devices = {line.device_id for line in priced.lines}
     declarations = await session_service.declarations_for(db, session_id, line_devices)
-    pending = await session_service.pending_discount_devices(db, session_id)
-    paying_for = line_devices if payload.checkout_scope == "table" else {device.device_id}
     labels = await session_service.device_labels(db, {session_id})
     companions = await session_service.companion_ids(db, session_id, device.device_id)
     totals: dict[int, tuple[Decimal, Decimal]] = {}
@@ -198,7 +191,6 @@ async def quote_order(
         item_count=priced.item_count,
         discount_applied=priced.discount_amount > 0,
         discount_status=session_service.discount_status(declarations),
-        online_allowed=my_net > 0 and not (pending & paying_for),
         my_net_amount=my_net,
         shares=shares,
     )
@@ -208,7 +200,7 @@ async def quote_order(
 async def place_order(
     session_id: int, payload: OrderCreate, db: DbSession, device: CurrentDevice
 ) -> ReceiptRead:
-    transaction, active_payment = await order_service.place_order(
+    transaction, _ = await order_service.place_order(
         db,
         session_id,
         device,
@@ -217,31 +209,17 @@ async def place_order(
         payload.checkout_scope,
     )
 
-    checkout_url: str | None = None
-    fallback_to_cashier = False
-    if (
-        payload.payment_method is PaymentMethod.ONLINE
-        and active_payment is not None
-        and active_payment.device_id == device.device_id
-    ):
-        checkout_url, fallback_to_cashier = await payment_service.initiate_online_payment(
-            db,
-            transaction,
-            active_payment,
-            payload.origin_url,
-            channel=payload.online_channel,
-        )
-
-    await events.publish_new_order(transaction)
-    await events.publish_cart_changed(session_id)
-    return await build_receipt(
+    await events.publish_payment(transaction)
+    ticket = await build_receipt(
         db,
         transaction.txn_id,
         payload.language.value,
         current_device_id=device.device_id,
-        checkout_url=checkout_url,
-        fallback_to_cashier=fallback_to_cashier,
     )
+
+    await events.publish_submitted(transaction, {line.device_id for line in ticket.lines})
+    await events.publish_cart_changed(session_id)
+    return ticket
 
 
 @orders_router.get("/{session_id}/receipt/{txn_id}", response_model=ReceiptRead)
@@ -260,33 +238,12 @@ async def get_order_receipt(
     )
 
 
-@orders_router.post("/{session_id}/verify/{txn_id}", response_model=ReceiptRead)
-async def verify_order_payment(
-    session_id: int,
-    txn_id: int,
-    db: DbSession,
-    device: CurrentDevice,
-    language: Language = Query(default=Language.EN),
-) -> ReceiptRead:
-    transaction, _, _ = await order_service.get_receipt(db, txn_id)
-    if transaction.session_id != session_id:
-        raise PermissionError("That order belongs to another table session.")
-    await payment_service.verify_online_payment(db, txn_id, device_id=device.device_id)
-    return await build_receipt(
-        db, txn_id, language.value, current_device_id=device.device_id
-    )
-
-
-@orders_router.get("/{session_id}/qrph/{txn_id}", response_model=QrPhCodeRead)
-async def get_qrph_code(
-    session_id: int, txn_id: int, db: DbSession, device: CurrentDevice
-) -> QrPhCodeRead:
-    """The QR Ph code for this phone's share; also reports when the scan has been paid."""
-    transaction, _, _ = await order_service.get_receipt(db, txn_id)
-    if transaction.session_id != session_id:
-        raise PermissionError("That order belongs to another table session.")
-    code = await payment_service.qrph_code(db, txn_id, device.device_id)
-    return QrPhCodeRead(**code)
+@orders_router.post("/{session_id}/{txn_id}/shares/{payment_id}", response_model=ReceiptRead)
+async def choose_payment(session_id: int, txn_id: int, payment_id: int, payload: ShareChoice,
+                         db: DbSession, device: CurrentDevice, language: Language = Language.EN):
+    ticket = await payment_service.submit_choice(db, session_id, device, txn_id, payment_id, payload)
+    await events.publish_payment(ticket)
+    return await build_receipt(db, txn_id, language.value, device.device_id)
 
 
 @router.get("", response_model=list[TransactionRead])
@@ -313,11 +270,7 @@ async def get_transaction_detail(
     ordering_session = await db.get(Session, transaction.session_id)
     table = await db.get(Table, ordering_session.table_id) if ordering_session else None
     overall_status = order_service.aggregate_payment_status(payments)
-    method = (
-        PaymentMethod.ONLINE
-        if any(p.method is PaymentMethod.ONLINE for p in payments)
-        else PaymentMethod.CASHIER
-    )
+    method = payments[0].method if payments else PaymentMethod.CASHIER
     return TransactionDetailRead(
         txn_id=transaction.txn_id,
         placed_at=transaction.placed_at,
@@ -365,7 +318,9 @@ async def void_transaction(
     )
     ordering_session = await db.get(Session, transaction.session_id)
     table = await db.get(Table, ordering_session.table_id) if ordering_session else None
-    await events.publish_status(transaction)
+    await events.publish_payment(transaction)
+    if await order_service.has_queue_slot(db, txn_id):
+        await events.publish_kitchen_changed()
     return TransactionRead.model_validate(
         {
             **transaction.__dict__,

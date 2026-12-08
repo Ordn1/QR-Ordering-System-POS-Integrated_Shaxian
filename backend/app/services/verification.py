@@ -1,9 +1,4 @@
-"""Cashier ID checks for the senior and PWD discount, per Security.md §5.7.
-
-A self-declared senior or PWD phone gets the statutory discount provisionally. The
-discount becomes final only when a crew member checks the ID at the counter; a
-rejected check re-prices that phone's lines at full VAT before any cash is taken.
-"""
+"""Visual Senior Citizen and PWD checks at the cashier."""
 
 from datetime import UTC, datetime
 from decimal import Decimal
@@ -14,7 +9,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.exceptions import BusinessRuleError, NotFoundError
 from app.models import AuditLog, Payment, PriorityVerificationLog, Transaction, TransactionItem
 from app.models.enums import PaymentStatus, TxnStatus
-from app.schemas.queue import IdCheckWrite, VerificationWrite
+from app.services import session as session_service
 from app.services import order as order_service
 
 ACTION = "priority_id_checked"
@@ -98,17 +93,15 @@ async def record_check(
     log_id: int,
     staff_id: str,
     verified: bool,
-    card: IdCheckWrite | VerificationWrite | None = None,
 ) -> Transaction:
-    """Record the cashier's ID check and re-price the claiming phone's lines to match.
-
-    Card details are optional and kept only for an accepted ID: the last four digits,
-    the cardholder and the issuing LGU.
-    """
+    """Record the visual check and update outstanding prices for this diner."""
     transaction = await db.get(Transaction, txn_id)
     if transaction is None:
-        raise NotFoundError("That order no longer exists. Refresh the queue.")
-
+        raise NotFoundError("That ticket is no longer payable.")
+    await session_service.lock_session(db, transaction.session_id)
+    await db.refresh(transaction, with_for_update=True)
+    if transaction.status in (TxnStatus.VOIDED, TxnStatus.ABANDONED):
+        raise BusinessRuleError("This ticket is closed.")
     claims = (await pending_checks(db, [transaction])).get(txn_id, [])
     log = next((claim for claim in claims if claim.log_id == log_id), None)
     if log is None:
@@ -124,10 +117,6 @@ async def record_check(
     log.verified_by = staff_id
     log.verified_at = datetime.now(UTC)
     log.discount_eligible = verified
-    if verified and card is not None:
-        log.id_last4 = card.id_last4
-        log.cardholder_name = card.cardholder_name
-        log.issuing_lgu = card.issuing_lgu
     await db.flush()
 
     await order_service.reprice_device_lines(db, transaction, log.device_id)
@@ -159,7 +148,6 @@ async def record_check(
                 "outcome": "verified" if verified else "rejected",
                 "declared_status": log.declared_status.value,
                 "discount_eligible": log.discount_eligible,
-                "card_recorded": log.id_last4 is not None,
                 "net_amount": str(transaction.net_amount),
                 "discount_amount": str(transaction.discount_amount),
                 "also_repriced": [other.txn_id for other in others],
@@ -170,28 +158,3 @@ async def record_check(
     await db.commit()
     await db.refresh(transaction)
     return transaction
-
-
-async def verify_next(db: AsyncSession, txn_id: int, staff_id: str) -> Transaction:
-    """Verify the oldest pending claim on this order. A second senior at the table is a second call."""
-    claims = await _claims_for(db, txn_id)
-    return await record_check(db, txn_id, claims[0].log_id, staff_id, True)
-
-
-async def revoke_pending(db: AsyncSession, txn_id: int, staff_id: str) -> Transaction:
-    """No valid ID was shown: reject every pending claim on this order and re-price it."""
-    claims = await _claims_for(db, txn_id)
-    transaction = None
-    for claim in claims:
-        transaction = await record_check(db, txn_id, claim.log_id, staff_id, False)
-    return transaction
-
-
-async def _claims_for(db: AsyncSession, txn_id: int) -> list[PriorityVerificationLog]:
-    transaction = await db.get(Transaction, txn_id)
-    if transaction is None:
-        raise NotFoundError("That order no longer exists. Refresh the queue.")
-    claims = (await pending_checks(db, [transaction])).get(txn_id, [])
-    if not claims:
-        raise BusinessRuleError("No senior or PWD ID check is waiting on this order.")
-    return claims

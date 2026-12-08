@@ -26,6 +26,7 @@ class Category(Base):
         server_default=sa.text("0"),
     )
     is_active: Mapped[bool] = mapped_column(sa.Boolean, nullable=False, server_default=sa.true())
+    is_archived: Mapped[bool] = mapped_column(sa.Boolean, nullable=False, server_default=sa.false())
 
     items: Mapped[list["MenuItem"]] = relationship(back_populates="category")
 

@@ -1,11 +1,12 @@
 import { Box, Image as ImageIcon, Volume2 } from 'lucide-react';
 import { motion } from 'motion/react';
-import { Suspense, lazy, useCallback, useEffect, useRef, useState } from 'react';
+import { lazy, useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { peso } from '../../lib/format';
+import { useMenuPhoto } from '../../hooks/useMenuPhoto';
 import { useShowcase } from '../../hooks/useShowcase';
-import { menuDepthUrl, menuImageUrl } from '../../lib/menuImage';
+import { menuDepthUrl } from '../../lib/menuImage';
 import { DURATION, MOVE } from '../../lib/motion';
 import { companionName } from '../../lib/shareLabel';
 import { useCartStore } from '../../store/cartStore';
@@ -16,6 +17,7 @@ import Button from '../shared/Button';
 import Modal from '../shared/Modal';
 import QtyStepper from '../shared/QtyStepper';
 import DishPlaceholder from '../shared/DishPlaceholder';
+import ShowcaseBoundary from './ShowcaseBoundary';
 
 const DishStage = lazy(() => import('./DishStage'));
 
@@ -27,7 +29,7 @@ export default function ItemDetailSheet({ item, name, description, onAdd, onClos
   const voice = voiceFor(i18n.language);
   const [qty, setQty] = useState(1);
   const photo = useRef(null);
-  const src = menuImageUrl(item.image_filename);
+  const { src, onError: onPhotoError } = useMenuPhoto(item.image_filename);
   const totalPrice = Number(item.price) * qty;
   const showcase = useShowcase() && Boolean(src);
   const [settled, setSettled] = useState(false);
@@ -89,19 +91,19 @@ export default function ItemDetailSheet({ item, name, description, onAdd, onClos
         transition={MOVE}
       >
         {src ? (
-          <motion.img ref={photo} src={src} alt="" layout transition={MOVE} />
+          <motion.img ref={photo} src={src} alt="" onError={onPhotoError} layout transition={MOVE} />
         ) : (
           <DishPlaceholder />
         )}
         {showcase && settled ? (
-          <Suspense fallback={null}>
+          <ShowcaseBoundary>
             <DishStage
               image={src}
               depth={menuDepthUrl(item.image_filename)}
               steam={item.is_hot}
               onReady={markReady}
             />
-          </Suspense>
+          </ShowcaseBoundary>
         ) : null}
         {showcase && ready ? (
           <button

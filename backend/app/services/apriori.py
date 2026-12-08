@@ -25,6 +25,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.models import (
     AprioriRule,
     AuditLog,
+    Category,
     MenuItem,
     Session,
     Transaction,
@@ -75,7 +76,8 @@ async def generate(
         .join(Transaction, Transaction.session_id == Session.session_id)
         .join(TransactionItem, TransactionItem.txn_id == Transaction.txn_id)
         .join(MenuItem, MenuItem.item_id == TransactionItem.item_id)
-        .where(Transaction.status != TxnStatus.VOIDED)
+        .join(Category, Category.cat_id == MenuItem.cat_id)
+        .where(Transaction.status != TxnStatus.VOIDED, Category.is_archived.is_(False))
         .order_by(Transaction.txn_id, MenuItem.item_id)
     )
 
@@ -86,6 +88,7 @@ async def generate(
         grouped[segment].setdefault(txn_id, set()).add(item_id)
 
     reports: list[SegmentReport] = []
+    await db.execute(delete(AprioriRule))
 
     for segment in SessionType:
         baskets = [sorted(items) for items in grouped[segment].values()]
@@ -95,9 +98,6 @@ async def generate(
 
         itemsets, rules = _mine(baskets)
 
-        await db.execute(
-            delete(AprioriRule).where(AprioriRule.session_type == segment)
-        )
         for _, rule in rules.iterrows():
             db.add(
                 AprioriRule(

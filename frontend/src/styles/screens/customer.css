@@ -2761,3 +2761,22 @@
   font-size: var(--font-sm);
   font-weight: var(--weight-heading);
 }
+
+.diner-ticket-heading { margin-bottom: var(--space-4); }
+.diner-ticket-heading .section-title-sm { margin-bottom: var(--space-2); }
+.receipt-actions a, .merchant-qr a { text-decoration: none; }
+.receipt-card .payment-card, .receipt-actions a, .merchant-qr a,
+.merchant-suffix, .ticket-items summary { min-height: var(--tap-target); }
+.receipt-card .receipt-net-row { font-size: var(--font-lg); }
+.merchant-qr { display: grid; justify-items: center; gap: var(--space-2); }
+.merchant-guide { padding-inline-start: 1.5em; list-style: decimal; }
+.merchant-guide li + li { margin-top: var(--space-2); }
+.merchant-suffix, .ticket-items summary {
+  display: flex; align-items: center; gap: var(--space-2);
+}
+.merchant-suffix input { width: 18px; height: 18px; flex: none; }
+.ticket-items { border-top: 1px solid var(--border); }
+.ticket-items summary { justify-content: space-between; cursor: pointer; font-weight: var(--weight-emphasis); }
+.ticket-items summary::-webkit-details-marker { display: none; }
+.ticket-items[open] summary svg { transform: rotate(180deg); }
+.ticket-items .receipt-item-list { margin-block: var(--space-2) 0; }

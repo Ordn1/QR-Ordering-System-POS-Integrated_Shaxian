@@ -11,16 +11,20 @@ _FRONTEND_MENU_DIR = (
     Path(__file__).resolve().parents[3] / "frontend" / "public" / "menu"
 )
 
+# Keep retired dishes available for receipt and order-history joins.
+_CATALOG_CATEGORIES = select(Category).where(Category.is_archived.is_(False))
+_CATALOG_ITEMS = select(MenuItem).join(Category).where(Category.is_archived.is_(False))
+
 
 async def list_categories(db: AsyncSession, *, active_only: bool = False) -> list[Category]:
-    statement = select(Category).order_by(Category.display_order, Category.cat_id)
+    statement = _CATALOG_CATEGORIES.order_by(Category.display_order, Category.cat_id)
     if active_only:
         statement = statement.where(Category.is_active.is_(True))
     return list(await db.scalars(statement))
 
 
 async def get_category(db: AsyncSession, cat_id: str) -> Category:
-    category = await db.get(Category, cat_id)
+    category = await db.scalar(_CATALOG_CATEGORIES.where(Category.cat_id == cat_id))
     if category is None:
         raise NotFoundError("That category no longer exists. Refresh the list.")
     return category
@@ -69,7 +73,7 @@ async def delete_category(db: AsyncSession, cat_id: str) -> None:
 async def guard_category_name(
     db: AsyncSession, name_en: str, *, exclude: str | None = None
 ) -> None:
-    statement = select(Category.cat_id).where(func.lower(Category.name_en) == name_en.lower())
+    statement = _CATALOG_CATEGORIES.where(func.lower(Category.name_en) == name_en.lower())
     if exclude:
         statement = statement.where(Category.cat_id != exclude)
 
@@ -78,14 +82,14 @@ async def guard_category_name(
 
 
 async def list_items(db: AsyncSession, *, available_only: bool = False) -> list[MenuItem]:
-    statement = select(MenuItem).order_by(MenuItem.item_id)
+    statement = _CATALOG_ITEMS.order_by(MenuItem.item_id)
     if available_only:
         statement = statement.where(MenuItem.is_available.is_(True))
     return list(await db.scalars(statement))
 
 
 async def get_item(db: AsyncSession, item_id: str) -> MenuItem:
-    item = await db.get(MenuItem, item_id)
+    item = await db.scalar(_CATALOG_ITEMS.where(MenuItem.item_id == item_id))
     if item is None:
         raise NotFoundError("That menu item no longer exists. Refresh the list.")
     return item
@@ -202,7 +206,7 @@ async def delete_item(db: AsyncSession, item_id: str) -> None:
 
 
 async def guard_item_name(db: AsyncSession, name_en: str, *, exclude: str | None = None) -> None:
-    statement = select(MenuItem.item_id).where(func.lower(MenuItem.name_en) == name_en.lower())
+    statement = _CATALOG_ITEMS.where(func.lower(MenuItem.name_en) == name_en.lower())
     if exclude:
         statement = statement.where(MenuItem.item_id != exclude)
 

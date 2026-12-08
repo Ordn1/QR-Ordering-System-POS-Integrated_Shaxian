@@ -48,11 +48,13 @@ class TxnStatus(str, Enum):
 
 
 class PaymentMethod(str, Enum):
+    MERCHANT_QR = "merchant_qr"
     ONLINE = "online"
     CASHIER = "cashier"
 
 
 class PaymentStatus(str, Enum):
+    VERIFYING = "pending_verification"
     PENDING = "pending"
     PAID = "paid"
     FAILED = "failed"
@@ -68,6 +70,7 @@ class EventType(str, Enum):
     BACK_NAVIGATION = "back_navigation"
     CART_ABANDON = "cart_abandon"
     CATEGORY_REVISIT = "category_revisit"
+    RECOMMENDATION_TRIGGER = "recommendation_trigger"
     RECOMMENDATION_SHOWN = "recommendation_shown"
     RECOMMENDATION_ACCEPTED = "recommendation_accepted"
     RECOMMENDATION_DISMISSED = "recommendation_dismissed"
