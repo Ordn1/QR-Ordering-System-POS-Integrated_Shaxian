@@ -1,9 +1,10 @@
 import { Pencil, Smartphone, Trash2, Users } from 'lucide-react';
 import { useCallback, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useNavigate, useParams } from 'react-router-dom';
+import { useNavigate, useOutletContext, useParams } from 'react-router-dom';
 
 import { fetchTableCart } from '../../api/sessions';
+import PriorityDeclaration from '../../components/customer/PriorityDeclaration';
 import Badge from '../../components/shared/Badge';
 import Button from '../../components/shared/Button';
 import Money from '../../components/shared/Money';
@@ -25,6 +26,8 @@ export default function SplitBillPage() {
   const setDisplayName = useSessionStore((state) => state.setDisplayName);
   const removeDevice = useSessionStore((state) => state.removeDevice);
   const localLines = useCartStore((state) => state.lines);
+  const { blocked } = useOutletContext();
+  const [failed, setFailed] = useState(false);
   const [tableCart, setTableCart] = useState(null);
   const [loading, setLoading] = useState(true);
   const [editingName, setEditingName] = useState(false);
@@ -39,8 +42,8 @@ export default function SplitBillPage() {
       return Promise.resolve();
     }
     return fetchTableCart(sessionId, i18n.language)
-      .then(setTableCart)
-      .catch((error) => toast.error(error.message))
+      .then(cart => { setTableCart(cart); setFailed(false); })
+      .catch(() => setFailed(true))
       .finally(() => setLoading(false));
   }, [sessionId, i18n.language]);
 
@@ -75,7 +78,7 @@ export default function SplitBillPage() {
       setEditingName(false);
       await loadCart();
       toast.success(
-        t('group.nicknameSaved', { defaultValue: 'Display name updated' }),
+        t('group.nicknameSaved'),
       );
     } catch (error) {
       toast.error(error.message);
@@ -93,11 +96,7 @@ export default function SplitBillPage() {
       await removeDevice(removingShare.device_id);
       setRemovingShare(null);
       await loadCart();
-      toast.success(
-        t('group.deviceRemoved', {
-          defaultValue: 'Phone removed from this table session.',
-        }),
-      );
+      toast.success(t('group.deviceRemoved'));
     } catch (error) {
       toast.error(error.message);
     } finally {
@@ -110,8 +109,8 @@ export default function SplitBillPage() {
   const tableTotal = Number(tableCart?.table_total ?? 0);
   const myShareTotal = Number(tableCart?.my_share_total ?? 0);
   const unpaidTotal = Number(tableCart?.unpaid_total ?? tableTotal);
-  const canPayMyShare = myShareTotal > 0;
-  const canPayAll = unpaidTotal > 0;
+  const canPayMyShare = !blocked && !failed && myShareTotal > 0;
+  const canPayAll = !blocked && !failed && unpaidTotal > 0;
 
   return (
     <main className="customer-page">
@@ -126,7 +125,7 @@ export default function SplitBillPage() {
               setEditingName(true);
             }}
           >
-            {t('group.setName', { defaultValue: 'Set my name' })}
+            {t('group.setName')}
           </Button>
         ) : null}
       </div>
@@ -135,9 +134,10 @@ export default function SplitBillPage() {
         <p className="declaration-prompt">{t('split.prompt', { count: deviceCount })}</p>
       ) : null}
 
+      {failed && <p role="alert">{t('flow.cartError')} <Button onClick={loadCart}>{t('entry.retry')}</Button></p>}
       {loading && !tableCart ? (
         <div className="entry-status-wrap">
-          <span className="btn-spinner entry-spinner" role="status" aria-label="Loading" />
+          <span className="btn-spinner entry-spinner" role="status" aria-label={t('entry.starting')} />
         </div>
       ) : (
         <div className="split-shares-container">
@@ -155,7 +155,7 @@ export default function SplitBillPage() {
                     <Smartphone size={18} strokeWidth={1.75} className="split-share-icon" />
                     <h2 className="split-share-name">
                       {titleLabel}
-                      {share.is_me ? ' (You)' : ''}
+                      {share.is_me ? ' · ' + t('people.me') : ''}
                     </h2>
                   </div>
                   <div className="table-row-actions">
@@ -166,11 +166,11 @@ export default function SplitBillPage() {
                     {session?.is_host &&
                     !share.is_me &&
                     !share.is_companion &&
-                    share.payment_status !== 'paid' ? (
+                    !share.lines.length && !share.payment_status ? (
                       <IconButton
                         variant="delete"
                         label={t('group.removeDevice', {
-                          defaultValue: `Remove ${titleLabel}`,
+                          name: titleLabel,
                         })}
                         onClick={() => setRemovingShare({ ...share, titleLabel })}
                       />
@@ -198,6 +198,7 @@ export default function SplitBillPage() {
         </div>
       )}
 
+      {localLines.length > 0 && !tableCart?.active_txn_id && <PriorityDeclaration />}
       <div className="split-table-total-card">
         <div className="split-total-row">
           <span>{t('split.total')}</span>
@@ -208,7 +209,7 @@ export default function SplitBillPage() {
         <div className="cart-actions">
           <Button
             variant="checkout"
-            disabled={!canPayMyShare}
+            data-action="share" disabled={!canPayMyShare}
             onClick={() => navigate(tableCart?.active_txn_id ? `/t/${qrToken}/receipt?txn_id=${tableCart.active_txn_id}` : `/t/${qrToken}/checkout?scope=split`)}
           >
             {t('split.payShare')}
@@ -220,16 +221,14 @@ export default function SplitBillPage() {
             disabled={!canPayAll}
             onClick={() => navigate(tableCart?.active_txn_id ? `/t/${qrToken}/receipt?txn_id=${tableCart.active_txn_id}` : `/t/${qrToken}/checkout?scope=table`)}
           >
-            {unpaidTotal < tableTotal
-              ? `Pay remaining balance · ${peso(unpaidTotal)}`
-              : `Pay for entire table · ${peso(tableTotal)}`}
+            {tableCart?.active_txn_id ? t('ticket.title') : t('cart.payWholeTable')} · {peso(unpaidTotal)}
           </Button>
           {tableCart?.active_txn_id ? (
             <Button
               variant="secondary"
               onClick={() => navigate(`/t/${qrToken}/status`)}
             >
-              {t('nav.status', { defaultValue: 'Order Status' })}
+              {t('nav.status')}
             </Button>
           ) : null}
         </div>
@@ -238,7 +237,7 @@ export default function SplitBillPage() {
 
       {editingName ? (
         <Modal
-          title={t('group.nameModalTitle', { defaultValue: 'Your display name at this table' })}
+          title={t('group.nameModalTitle')}
           size="small"
           onClose={() => setEditingName(false)}
           footer={
@@ -257,10 +256,10 @@ export default function SplitBillPage() {
           }
         >
           <TextInput
-            label={t('group.nicknameLabel', { defaultValue: 'Nickname shown to tablemates' })}
+            label={t('group.nicknameLabel')}
             inputClass="alphanumeric"
             maxLength={30}
-            hint="e.g. Justin, Faith"
+            hint={t('people.nameHint')}
             value={nickname}
             onChange={(event) => setNickname(event.target.value)}
           />
@@ -269,7 +268,7 @@ export default function SplitBillPage() {
 
       {removingShare ? (
         <Modal
-          title={t('group.removeDeviceTitle', { defaultValue: 'Remove phone from table' })}
+          title={t('group.removeDeviceTitle')}
           size="small"
           destructive
           onClose={() => setRemovingShare(null)}
@@ -281,7 +280,7 @@ export default function SplitBillPage() {
                 loading={removingBusy}
                 onClick={handleConfirmRemoveDevice}
               >
-                {t('group.removeDeviceConfirm', { defaultValue: 'Remove phone' })}
+                {t('group.removeDeviceConfirm')}
               </Button>
               <Button
                 variant="secondary"
@@ -296,7 +295,6 @@ export default function SplitBillPage() {
           <p>
             {t('group.confirmRemoveDeviceBody', {
               name: removingShare.titleLabel,
-              defaultValue: `${removingShare.titleLabel} will be disconnected from this table session and its unsubmitted cart items will be cleared.`,
             })}
           </p>
         </Modal>

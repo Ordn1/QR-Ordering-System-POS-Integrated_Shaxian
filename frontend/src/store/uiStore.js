@@ -1,7 +1,5 @@
 import { create } from 'zustand';
 
-import { prefersReducedMotion } from '../lib/motion';
-
 const VIEW_KEY = 'rb99.adminView';
 
 function recallView() {
@@ -9,12 +7,13 @@ function recallView() {
   return saved === 'list' || saved === 'tiles' ? saved : 'tiles';
 }
 
-export const DEFAULT_DISPLAY = { menuSize: 'grid', highContrast: false, steadyTaps: false };
+export const DEFAULT_DISPLAY = { easier: false, menuSize: 'grid', highContrast: false, steadyTaps: false };
 
 export const MENU_SIZES = ['grid', 'list', 'large'];
 
-function applyDisplay({ menuSize, highContrast, steadyTaps }) {
+function applyDisplay({ easier, menuSize, highContrast, steadyTaps }) {
   const root = document.documentElement;
+  root.setAttribute('data-easy', easier ? 'true' : 'false');
   root.setAttribute('data-menu-size', menuSize);
   root.setAttribute('data-contrast', highContrast ? 'high' : 'standard');
   root.setAttribute('data-steady-taps', steadyTaps ? 'true' : 'false');
@@ -22,7 +21,7 @@ function applyDisplay({ menuSize, highContrast, steadyTaps }) {
 
 function sameDisplay(a, b) {
   return (
-    a.menuSize === b.menuSize && a.highContrast === b.highContrast && a.steadyTaps === b.steadyTaps
+    a.easier === b.easier && a.menuSize === b.menuSize && a.highContrast === b.highContrast && a.steadyTaps === b.steadyTaps
   );
 }
 
@@ -42,19 +41,13 @@ export const useUiStore = create((set, get) => ({
     set({ adminView });
   },
 
-  setDisplay: (changes, { animate = false } = {}) => {
+  setDisplay: (changes) => {
     const current = get().display;
     const display = { ...current, ...changes };
     if (sameDisplay(current, display)) {
       return;
     }
-    const morph =
-      animate && typeof document.startViewTransition === 'function' && !prefersReducedMotion();
-    if (morph) {
-      document.startViewTransition(() => applyDisplay(display));
-    } else {
-      applyDisplay(display);
-    }
+    applyDisplay(display);
     set({ display });
   },
 

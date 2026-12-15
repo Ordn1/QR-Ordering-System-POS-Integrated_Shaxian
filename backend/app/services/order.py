@@ -1,3 +1,5 @@
+import hashlib
+import json
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from decimal import ROUND_HALF_UP, Decimal
@@ -6,9 +8,10 @@ from sqlalchemy import func, select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.config import settings
-from app.core.exceptions import BusinessRuleError, NotFoundError
+from app.core.exceptions import BusinessRuleError, ConflictError, NotFoundError
 from app.models import (
     AuditLog,
+    Category,
     KitchenQueue,
     MenuItem,
     Payment,
@@ -166,15 +169,6 @@ async def next_queue_number(db: AsyncSession) -> int:
     return highest + 1
 
 
-def _resolve_lines(
-    session_id: int, payer_ids: set[int], checkout_scope: str
-) -> list[tuple[str, int, int]]:
-    """Read the synced carts the scope covers. Each line keeps the person it belongs to."""
-    if checkout_scope in ("table", "split"):
-        return session_service.get_all_session_cart_lines(session_id)
-    return session_service.get_group_cart_lines(session_id, payer_ids)
-
-
 async def _payer_ids(db: AsyncSession, session_id: int, device: SessionDevice) -> set[int]:
     """The phone placing the order and the people it added without a phone."""
     return {device.device_id} | await session_service.companion_ids(
@@ -239,7 +233,9 @@ async def build_cart(
         await session_service.write_payer_carts(db, session_id, device, requested)
     payer_ids = await _payer_ids(db, session_id, device)
 
-    resolved = _resolve_lines(session_id, payer_ids, checkout_scope)
+    resolved = await session_service.draft_lines(
+        db, session_id, None if checkout_scope in ("table", "split") else payer_ids
+    )
     if not resolved:
         raise BusinessRuleError("Your cart is empty. Add an item before checking out.")
 
@@ -247,7 +243,8 @@ async def build_cart(
     items = {
         item.item_id: item
         for item in await db.scalars(
-            select(MenuItem).where(MenuItem.item_id.in_([item_id for item_id, _, _ in resolved]))
+            select(MenuItem).join(Category).where(Category.is_active, ~Category.is_archived,
+                MenuItem.item_id.in_([item_id for item_id, _, _ in resolved]))
         )
     }
 
@@ -271,6 +268,14 @@ async def build_cart(
     return lines
 
 
+def quote_id(priced, declarations, scope):
+    rows = sorted((l.device_id, l.item_id, l.quantity, str(l.unit_price), str(l.line_net))
+                  for l in priced.lines)
+    claims = sorted((v.device_id, v.declared_status.value, v.discount_eligible,
+                     bool(v.verified_at)) for v in declarations)
+    return hashlib.sha256(json.dumps([scope, rows, claims]).encode()).hexdigest()
+
+
 async def quote_order(
     db: AsyncSession,
     session_id: int,
@@ -289,7 +294,9 @@ async def place_order(
     requested: list[tuple[str, int, int | None]],
     method: PaymentMethod,
     checkout_scope: str = "single",
-) -> tuple[Transaction, Payment]:
+    expected_quote: str | None = None,
+    counter_choice: str | None = None,
+) -> tuple[Transaction, Payment | None]:
     """Freeze the submitted cart as a ticket. Further payments address its immutable shares."""
     await session_service.lock_session(db, session_id)
     effective_scope = checkout_scope
@@ -298,11 +305,17 @@ async def place_order(
         effective_scope = "split"
     payer_ids = await _payer_ids(db, session_id, device)
     companion_ids = payer_ids - {device.device_id}
+    # The HTTP path can only consume the persisted draft. Replaying a request
+    # after another tab submitted it cannot recreate those items.
+    if expected_quote:
+        requested = []
     cart_lines = await build_cart(db, session_id, device, requested, effective_scope)
     declarations = await session_service.declarations_for(
         db, session_id, {line.device_id for line in cart_lines}
     )
     priced = price_order(cart_lines)
+    if expected_quote and expected_quote != quote_id(priced, declarations, effective_scope):
+        raise ConflictError("The items or amount changed. Check the new total.")
     queue_number = await next_queue_number(db)
 
     transaction = Transaction(
@@ -349,12 +362,12 @@ async def place_order(
         shares, active_payment = _share_payments(transaction, priced, device, method, companion_ids)
         db.add_all(shares)
 
+    if active_payment and method == PaymentMethod.CASHIER:
+        active_payment.counter_choice = counter_choice or "cash"
+    await session_service.clear_drafts(
+        db, session_id, None if effective_scope in ("split", "table") else payer_ids
+    )
     await db.commit()
-    if effective_scope in ("split", "table"):
-        session_service.clear_table_cart(session_id)
-    else:
-        for payer_id in payer_ids:
-            session_service.clear_device_cart(session_id, payer_id)
     await db.refresh(transaction)
     if active_payment is not None:
         await db.refresh(active_payment)
@@ -582,6 +595,7 @@ async def list_transactions(
         select(Transaction, Session, Table.table_number)
         .join(Session, Session.session_id == Transaction.session_id)
         .join(Table, Table.table_id == Session.table_id)
+        .where(~Session.is_test)
         .order_by(Transaction.placed_at.desc())
         .limit(limit)
     )

@@ -31,6 +31,7 @@ export default function QtyStepper({
       >
         <Plus size={18} strokeWidth={1.75} />
       </button>
+      {value >= max && <span role="status">{t('flow.limit', { max })}</span>}
     </div>
   );
 }

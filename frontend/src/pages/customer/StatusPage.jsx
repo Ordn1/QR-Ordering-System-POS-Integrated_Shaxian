@@ -9,7 +9,7 @@ import {
 } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useNavigate, useParams } from 'react-router-dom';
+import { useNavigate, useOutletContext, useParams } from 'react-router-dom';
 
 import { latestOrders } from '../../api/queue';
 import OrderProgress from '../../components/customer/progress/OrderProgress';
@@ -19,7 +19,7 @@ import { useWebSocket } from '../../hooks/useWebSocket';
 import { shareLabel } from '../../lib/shareLabel';
 import { peso, queueLabel } from '../../lib/format';
 import { useSessionStore } from '../../store/sessionStore';
-import { toast } from '../../store/toastStore';
+
 
 const STEP_ICONS = {
   pending: Clock,
@@ -36,7 +36,9 @@ export default function StatusPage() {
   const { t } = useTranslation();
   const { qrToken } = useParams();
   const navigate = useNavigate();
+  const { askAbout } = useOutletContext();
   const session = useSessionStore((state) => state.session);
+  const [failed, setFailed] = useState(false);
   const [orders, setOrders] = useState([]);
   const [loading, setLoading] = useState(true);
   const seenStages = useRef(new Map());
@@ -59,8 +61,9 @@ export default function StatusPage() {
             setStamped((previous) => new Set([...previous, ...fresh]));
           }
           setOrders(next);
+          setFailed(false);
         })
-        .catch((error) => toast.error(error.message))
+        .catch(() => setFailed(true))
         .finally(() => setLoading(false)),
     [session.session_id],
   );
@@ -80,9 +83,12 @@ export default function StatusPage() {
         <h1>{t('status.title')}</h1>
       </div>
 
-      {!loading && orders.length === 0 ? (
+      {loading && <p aria-busy="true">{t('flow.checkingOrder')}</p>}
+      {failed && <p role="alert">{t('flow.uncertain')} <Button onClick={load}>{t('entry.retry')}</Button></p>}
+      {!failed && !loading && orders.length === 0 ? (
         <div className="customer-empty">
           <p>{t('status.empty')}</p>
+          {!session.ended && <Button onClick={() => navigate('/t/' + qrToken + '/cart')}>{t('nav.cart')}</Button>}
         </div>
       ) : null}
 
@@ -97,7 +103,7 @@ export default function StatusPage() {
               {order.is_priority ? (
                 <div className="status-priority-badge">
                   <Sparkles size={14} strokeWidth={2} />
-                  <span>{t('status.priority', { defaultValue: 'Priority' })}</span>
+                  <span>{t('status.priority')}</span>
                 </div>
               ) : null}
               <span className="status-hero-eyebrow">{t('receipt.queueNumber')}</span>
@@ -217,6 +223,9 @@ export default function StatusPage() {
                 </Button>
               </div>
             ) : null}
+            <Button variant="ghost" onClick={() => askAbout(order)}>
+              {t('flow.askOrder', { number: queueLabel(order.queue_number) })}
+            </Button>
           </section>
         );
       })}

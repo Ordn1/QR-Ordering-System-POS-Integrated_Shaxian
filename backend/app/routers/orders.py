@@ -71,6 +71,7 @@ async def build_receipt(
             ),
             amount=p.amount,
             method=p.method,
+            counter_choice=p.counter_choice,
             status=p.status,
         )
         for p in payments
@@ -182,6 +183,7 @@ async def quote_order(
         else totals.get(device.device_id, (Decimal("0.00"), Decimal("0.00")))[0]
     )
     return QuoteRead(
+        quote_id=order_service.quote_id(priced, declarations, payload.checkout_scope),
         gross_amount=priced.gross_amount,
         vatable_sales=priced.vatable_sales,
         vat_exempt_sales=priced.vat_exempt_sales,
@@ -207,6 +209,7 @@ async def place_order(
         [(line.item_id, line.quantity, line.for_device_id) for line in payload.items],
         payload.payment_method,
         payload.checkout_scope,
+        expected_quote=payload.quote_id, counter_choice=payload.counter_choice,
     )
 
     await events.publish_payment(transaction)

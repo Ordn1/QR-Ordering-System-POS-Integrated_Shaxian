@@ -1,11 +1,11 @@
 import NumberFlow from '@number-flow/react';
-import { ClipboardList, HelpCircle, ShoppingBag, UtensilsCrossed } from 'lucide-react';
+import { ClipboardList, ShoppingBag, UtensilsCrossed } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { NavLink } from 'react-router-dom';
 
 import { useCartStore } from '../../store/cartStore';
 
-export default function BottomBar({ sessionPath, trackControl, onHelp }) {
+export default function BottomBar({ sessionPath }) {
   const { t } = useTranslation();
   const count = useCartStore((state) => state.lines).reduce(
     (total, line) => total + line.quantity,
@@ -24,7 +24,7 @@ export default function BottomBar({ sessionPath, trackControl, onHelp }) {
       <NavLink
         to={`${sessionPath}/cart`}
         className={({ isActive }) => `bottom-bar-item${isActive ? ' active' : ''}`}
-        ref={trackControl?.('cart')}
+        data-action="cart"
         data-fly-target="cart"
       >
         <ShoppingBag size={20} strokeWidth={1.75} />
@@ -36,16 +36,12 @@ export default function BottomBar({ sessionPath, trackControl, onHelp }) {
         ) : null}
       </NavLink>
       <NavLink
-        to={`${sessionPath}/status`}
+        data-action="status" to={`${sessionPath}/status`}
         className={({ isActive }) => `bottom-bar-item${isActive ? ' active' : ''}`}
       >
         <ClipboardList size={20} strokeWidth={1.75} />
         <span>{t('nav.status')}</span>
       </NavLink>
-      <button type="button" className="bottom-bar-item" onClick={onHelp} aria-haspopup="dialog">
-        <HelpCircle size={20} strokeWidth={1.75} />
-        <span>{t('nav.help')}</span>
-      </button>
     </nav>
   );
 }

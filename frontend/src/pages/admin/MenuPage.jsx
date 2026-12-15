@@ -247,10 +247,6 @@ export default function MenuPage() {
             </dd>
             <dt className="eyebrow">{t('admin.fieldPrice')}</dt>
             <dd className="numeric">{peso(viewing.price)}</dd>
-            <dt className="eyebrow">{t('admin.fieldCalories')}</dt>
-            <dd className="numeric">{viewing.calories ?? '—'}</dd>
-            <dt className="eyebrow">{t('admin.fieldAllergens')}</dt>
-            <dd>{viewing.allergens ?? '—'}</dd>
             <dt className="eyebrow">{t('admin.fieldDietary')}</dt>
             <dd>{viewing.dietary_flags ?? '—'}</dd>
             <dt className="eyebrow">{t('admin.sectionDescription')}</dt>

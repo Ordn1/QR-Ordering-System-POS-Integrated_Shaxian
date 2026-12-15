@@ -1,0 +1,1143 @@
+/* Customer ordering screens: header, Easier Mode banner, search and help row, Popular picks,
+   category chips, the two-column catalog, the table order bar and the bottom navigation.
+   Staff and admin screens keep the shared tokens in base.css. */
+
+.customer-shell {
+  --brand: #EA580C;
+  --brand-hover: #D24E0B;
+  --brand-strong: #C2410C;
+  --brand-text: #B8400B;
+  --brand-tint: #FFF6EC;
+  --brand-line: #F6D9BC;
+  --on-brand: #FFFFFF;
+  --ink: #16213A;
+  --text: #16213A;
+  --text-muted: #5E6574;
+  --field-text: #6B7280;
+  --line: #E8E4DE;
+  --line-strong: #DCDFE5;
+  --canvas: #FAF8F5;
+  --photo-bg: #F4F1EC;
+  --fresh: #1E7B4D;
+  --fresh-tint: #EAF6EE;
+  --fresh-line: #CDEBD8;
+  --chili: #C0261B;
+  --chip-icon-on: #FDBA74;
+  --radius-card: 16px;
+  --radius-photo: 12px;
+  --shadow-card: 0 1px 2px rgba(22, 33, 58, 0.04), 0 4px 14px rgba(22, 33, 58, 0.04);
+  --shadow-float: 0 8px 22px rgba(22, 33, 58, 0.12);
+  --add-size: 44px;
+  --order-bar-h: 52px;
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
+  background: var(--bg);
+}
+
+/* Orange controls carry white text, as in the restaurant's printed branding. */
+.customer-shell :is(.primary-btn, .add-to-cart-btn, .checkout-btn) {
+  color: var(--on-brand);
+}
+
+/* --- Header ---------------------------------------------------------------- */
+
+/* Logo, name and Call Staff share the first row. The table pill sits under the name and,
+   when it carries the group status, may run under Call Staff instead of squeezing it. */
+.customer-shell .visit-header {
+  position: sticky;
+  top: 0;
+  z-index: 50;
+  display: grid;
+  /* The name keeps its full width; a long Call Staff label (Filipino, Bisaya) wraps in what is left. */
+  grid-template-columns: auto max-content minmax(0, 1fr);
+  grid-template-areas:
+    'logo name call'
+    'logo table call';
+  align-items: center;
+  gap: 5px 10px;
+  padding: 12px 16px;
+  padding-top: calc(12px + env(safe-area-inset-top, 0px));
+  background: var(--bg);
+  border-bottom: 1px solid var(--line);
+}
+
+.customer-shell .visit-header[data-group='true'] {
+  grid-template-areas:
+    'logo name call'
+    'logo table table';
+}
+
+.visit-brand,
+.visit-brand-text {
+  display: contents;
+}
+
+.visit-brand img {
+  grid-area: logo;
+  align-self: center;
+  width: clamp(42px, 12.5vw, 52px);
+  height: clamp(42px, 12.5vw, 52px);
+  border-radius: 50%;
+  object-fit: contain;
+  box-shadow: 0 0 0 2px var(--brand);
+}
+
+.visit-brand-name {
+  grid-area: name;
+  align-self: end;
+  max-width: 100%;
+  overflow: hidden;
+  font-size: clamp(17px, 4.9vw, 20px);
+  font-weight: var(--weight-display);
+  line-height: 1.15;
+  letter-spacing: -0.01em;
+  color: var(--ink);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.visit-table {
+  grid-area: table;
+  align-self: start;
+  justify-self: start;
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 1px 6px;
+  max-width: 100%;
+  padding: 3px 9px;
+  border: 1px solid var(--fresh-line);
+  border-radius: 8px;
+  background: var(--fresh-tint);
+  color: var(--fresh);
+  font-size: 12.5px;
+  font-weight: var(--weight-emphasis);
+  line-height: 1.35;
+}
+
+.visit-table-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  white-space: nowrap;
+}
+
+.customer-shell .visit-call {
+  grid-area: call;
+  justify-self: end;
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  max-width: 100%;
+  min-height: 48px;
+  padding: 8px clamp(14px, 4.2vw, 20px);
+  border-radius: var(--radius-pill);
+  background: var(--brand);
+  color: var(--on-brand);
+  font-size: clamp(14px, 4vw, 16px);
+  font-weight: var(--weight-heading);
+  line-height: 1.2;
+  text-align: center;
+  box-shadow: 0 3px 10px rgba(234, 88, 12, 0.22);
+  transition: background-color var(--duration-hover) ease-out, transform var(--duration-hover) ease-out;
+}
+
+.customer-shell .visit-call:hover {
+  background: var(--brand-hover);
+}
+
+/* A call in progress reads as a status, not as another orange button. */
+.customer-shell .visit-call[data-called='true'] {
+  background: var(--brand-tint);
+  color: var(--brand-text);
+  box-shadow: inset 0 0 0 1.5px var(--brand);
+}
+
+.customer-shell .visit-call:active {
+  transform: scale(var(--press-scale));
+}
+
+.customer-shell .visit-call svg {
+  flex: none;
+}
+
+/* --- Easier Mode banner ---------------------------------------------------- */
+
+.easier-banner-wrap {
+  padding: 12px 16px 0;
+}
+
+.easier-banner {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 64px;
+  padding: 11px 10px 11px 12px;
+  border: 1px solid var(--brand-line);
+  border-radius: 14px;
+  background: var(--brand-tint);
+  color: var(--ink);
+  text-align: left;
+  transition: border-color var(--duration-hover) ease-out, background-color var(--duration-hover) ease-out;
+}
+
+.easier-banner:hover:not(:disabled) {
+  border-color: var(--brand);
+}
+
+.easier-banner:disabled {
+  opacity: 0.6;
+  cursor: progress;
+}
+
+.easier-banner-icon {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 32px;
+  height: 32px;
+  border: 2px solid var(--ink);
+  border-radius: 50%;
+}
+
+.easier-banner-text {
+  display: grid;
+  gap: 1px;
+  flex: 1;
+  min-width: 0;
+}
+
+.easier-banner-text strong {
+  font-size: 14px;
+  font-weight: var(--weight-heading);
+  line-height: 1.3;
+}
+
+.easier-banner-text span {
+  font-size: 12.5px;
+  line-height: 1.35;
+  color: var(--text-muted);
+}
+
+.easier-banner-action {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  flex: none;
+  min-height: 34px;
+  padding: 6px 7px 6px 12px;
+  border-radius: var(--radius-pill);
+  background: var(--brand);
+  color: var(--on-brand);
+  font-size: 13px;
+  font-weight: var(--weight-heading);
+  white-space: nowrap;
+}
+
+.easier-banner[data-on='true'] .easier-banner-action {
+  background: var(--bg);
+  color: var(--brand-text);
+  box-shadow: inset 0 0 0 1.5px var(--brand);
+}
+
+/* --- Search and the help row ---------------------------------------------- */
+
+.menu-tools {
+  display: grid;
+  /* A zero minimum lets the placeholder ellipsize instead of widening the page. */
+  grid-template-columns: minmax(0, 1fr);
+  gap: 10px;
+  padding: 12px 16px 2px;
+}
+
+.menu-search {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 48px;
+  padding: 0 14px;
+  border: 1px solid var(--line-strong);
+  border-radius: 12px;
+  background: var(--bg);
+  color: var(--field-text);
+  font-size: 15px;
+  text-align: left;
+  transition: border-color var(--duration-hover) ease-out;
+}
+
+.menu-search:hover:not(:disabled) {
+  border-color: var(--field-text);
+}
+
+.menu-search span {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.visit-utilities {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.visit-utilities-compact {
+  padding: 8px 16px 0;
+}
+
+.visit-utilities-end {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  margin-left: auto;
+}
+
+.help-choose,
+.visit-help,
+.visit-display,
+.visit-language {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: var(--tap-target);
+  font-size: 14px;
+  line-height: 1.2;
+  color: var(--ink);
+}
+
+.help-choose {
+  padding: 6px 14px 6px 12px;
+  border: 1px solid var(--brand-line);
+  border-radius: var(--radius-pill);
+  background: var(--brand-tint);
+  color: var(--brand-text);
+  font-weight: var(--weight-heading);
+}
+
+.help-choose svg {
+  flex: none;
+  color: var(--brand);
+}
+
+.help-choose:hover {
+  border-color: var(--brand);
+}
+
+.visit-help,
+.visit-display {
+  padding: 6px 10px;
+  border-radius: var(--radius-pill);
+  font-weight: var(--weight-emphasis);
+}
+
+.visit-help:hover,
+.visit-display:hover {
+  background: var(--surface-2);
+}
+
+.visit-help svg,
+.visit-display svg {
+  flex: none;
+  color: var(--text-muted);
+}
+
+.visit-language {
+  position: relative;
+  gap: 3px;
+  min-width: 64px;
+  padding: 6px 9px 6px 12px;
+  border: 1px solid var(--line-strong);
+  border-radius: 10px;
+  background: var(--bg);
+  font-weight: var(--weight-heading);
+}
+
+.visit-language svg {
+  flex: none;
+  color: var(--text-muted);
+}
+
+/* The transparent select covers the label exactly; the label carries the large tap size.
+   The attribute outranks the Steady Taps and Easier Mode minimums, which would push it past the border. */
+.customer-shell label.visit-language > select[aria-label] {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  min-width: 0;
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.visit-language:focus-within {
+  outline: 3px solid var(--blue);
+  outline-offset: 2px;
+}
+
+.customer-shell .visit-step {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 4px 12px;
+}
+
+/* --- Shared photo framing -------------------------------------------------- */
+
+/* Dish photos are square cut-outs. Frame them as landscape tiles: the transparent margin is
+   trimmed, never the food, and every tile keeps the same proportions. */
+.dish-photo {
+  position: relative;
+  display: block;
+  overflow: hidden;
+  background: var(--photo-bg);
+}
+
+.customer-shell .dish-photo img {
+  position: absolute;
+  top: -13%;
+  left: 0;
+  width: 100%;
+  height: 126%;
+  object-fit: contain;
+}
+
+.customer-shell .dish-photo .dish-placeholder {
+  position: absolute;
+  inset: 0;
+  background-size: auto 62%;
+}
+
+/* --- Popular picks --------------------------------------------------------- */
+
+.popular-picks {
+  margin: 12px -16px 0;
+  padding: 8px 16px 14px;
+  border-block: 1px solid var(--line);
+  background: var(--canvas);
+}
+
+.popular-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 6px;
+}
+
+.customer-shell .popular-title {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-size: clamp(17px, 5.2vw, 20px);
+  font-weight: var(--weight-display);
+  line-height: 1.2;
+  letter-spacing: -0.01em;
+  color: var(--ink);
+}
+
+.popular-title svg {
+  color: var(--brand);
+}
+
+.popular-pager {
+  display: flex;
+  align-items: center;
+  color: var(--text-muted);
+  font-size: 14px;
+  white-space: nowrap;
+}
+
+.popular-pager button {
+  display: grid;
+  place-items: center;
+  width: var(--tap-target);
+  height: var(--tap-target);
+  border-radius: 50%;
+  color: var(--ink);
+}
+
+.popular-pager button:hover:not(:disabled) {
+  background: var(--surface-2);
+}
+
+.popular-pager button:disabled {
+  opacity: 0.3;
+  cursor: default;
+}
+
+.popular-picks .food-demo {
+  margin: -4px 0 10px;
+}
+
+.popular-track {
+  display: flex;
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  overflow-x: auto;
+  scroll-snap-type: x mandatory;
+  scrollbar-width: none;
+  list-style: none;
+}
+
+.popular-track::-webkit-scrollbar {
+  display: none;
+}
+
+.popular-card {
+  position: relative;
+  flex: 0 0 calc((100% - 12px) / 2);
+  min-width: 0;
+  scroll-snap-align: start;
+}
+
+.popular-open {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  width: 100%;
+  padding: 0;
+  color: var(--ink);
+  text-align: left;
+}
+
+.popular-photo {
+  aspect-ratio: 3 / 2;
+  margin-bottom: 9px;
+  border-radius: 14px;
+  box-shadow: inset 0 0 0 1px rgba(22, 33, 58, 0.04);
+}
+
+.popular-badge {
+  position: absolute;
+  top: 8px;
+  left: 8px;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 8px;
+  border-radius: 8px;
+  background: var(--brand-strong);
+  color: var(--on-brand);
+  font-size: 12px;
+  font-weight: var(--weight-heading);
+  line-height: 1.3;
+}
+
+.popular-name {
+  display: -webkit-box;
+  overflow: hidden;
+  font-size: 16px;
+  font-weight: var(--weight-heading);
+  line-height: 1.3;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+}
+
+.popular-price {
+  font-size: 15.5px;
+  font-weight: var(--weight-display);
+}
+
+.popular-meta {
+  display: flex;
+  align-items: flex-start;
+  gap: 5px;
+  min-width: 0;
+  font-size: 13px;
+  line-height: 1.35;
+  color: var(--text-muted);
+}
+
+
+.popular-meta svg {
+  flex: none;
+  margin-top: 2px;
+  color: var(--brand);
+}
+
+/* The photo is 3:2 and spans the card, so its height is two thirds of the card width. */
+.popular-add {
+  position: absolute;
+  top: 0;
+  right: 8px;
+  display: grid;
+  place-items: center;
+  width: var(--add-size);
+  height: var(--add-size);
+  margin-top: calc(100% * 2 / 3 - var(--add-size) - 8px);
+  border: 3px solid var(--bg);
+  border-radius: 50%;
+  background: var(--brand);
+  color: var(--on-brand);
+  box-shadow: 0 3px 10px rgba(22, 33, 58, 0.18);
+  transition: transform var(--duration-hover) ease-out, background-color var(--duration-hover) ease-out;
+}
+
+.popular-add:hover {
+  background: var(--brand-hover);
+}
+
+.popular-add:active {
+  transform: scale(var(--press-scale-sm));
+}
+
+/* --- Category chips -------------------------------------------------------- */
+
+.customer-shell .menu-category-tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-height: var(--tap-target);
+  padding: 6px 16px 6px 14px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-pill);
+  background: var(--bg);
+  color: var(--ink);
+  font-size: 14.5px;
+  font-weight: var(--weight-emphasis);
+  line-height: 1.25;
+}
+
+.customer-shell .menu-category-tab:hover {
+  border-color: var(--field-text);
+  background: var(--bg);
+}
+
+.customer-shell .menu-category-tab[aria-selected='true'] {
+  border-color: var(--ink);
+  background: var(--ink);
+  color: var(--on-brand);
+  font-weight: var(--weight-heading);
+}
+
+.menu-category-icon {
+  flex: none;
+  color: var(--brand);
+}
+
+.menu-category-tab[aria-selected='true'] .menu-category-icon {
+  color: var(--chip-icon-on);
+}
+
+[data-menu-size='grid'] .customer-shell .menu-category-tabs {
+  display: flex;
+  gap: 8px;
+  margin: 0 -16px;
+  padding: 14px 16px;
+  overflow-x: auto;
+  scroll-padding-inline: 16px;
+}
+
+[data-menu-size='grid'] .customer-shell .menu-category-tab {
+  flex: none;
+  white-space: nowrap;
+}
+
+[data-menu-size='list'] .customer-shell .menu-category-tabs {
+  margin: 14px 0;
+}
+
+[data-menu-size='list'] .customer-shell .menu-category-tab {
+  border-radius: 14px;
+}
+
+/* --- Catalog --------------------------------------------------------------- */
+
+.customer-shell .menu-card-tap {
+  padding: 0;
+}
+
+.customer-shell .menu-card {
+  border: 1px solid var(--line);
+  border-radius: var(--radius-card);
+  background: var(--bg);
+  box-shadow: var(--shadow-card);
+}
+
+.customer-shell .menu-card:hover {
+  transform: none;
+  box-shadow: 0 1px 2px rgba(22, 33, 58, 0.05), 0 8px 20px rgba(22, 33, 58, 0.07);
+}
+
+.customer-shell .menu-card-name {
+  color: var(--ink);
+  font-weight: var(--weight-heading);
+}
+
+.customer-shell .menu-card-desc {
+  color: var(--text-muted);
+}
+
+.customer-shell .menu-card-price,
+.customer-shell .menu-card-price-top {
+  color: var(--ink);
+  font-weight: var(--weight-display);
+}
+
+.customer-shell .menu-card-add {
+  background: var(--brand);
+  color: var(--on-brand);
+}
+
+.customer-shell .menu-card-add:hover {
+  background: var(--brand-hover);
+  transform: none;
+}
+
+.dish-flag {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  margin-right: 6px;
+  color: var(--chili);
+  font-weight: var(--weight-heading);
+  vertical-align: top;
+}
+
+.menu-card[data-sold-out='true'] .menu-card-photo img {
+  opacity: 0.55;
+  filter: grayscale(1);
+}
+
+[data-menu-size='grid'] .customer-shell .menu-grid {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+[data-menu-size='grid'] .customer-shell .menu-card {
+  padding: 10px;
+}
+
+[data-menu-size='grid'] .customer-shell .menu-card-photo {
+  aspect-ratio: 3 / 2;
+  border-radius: var(--radius-photo);
+}
+
+[data-menu-size='grid'] .customer-shell .menu-card-tap {
+  flex: 1;
+}
+
+[data-menu-size='grid'] .customer-shell .menu-card-body {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 10px 2px 0;
+}
+
+[data-menu-size='grid'] .customer-shell .menu-card-name {
+  font-size: 15.5px;
+  line-height: 1.3;
+}
+
+[data-menu-size='grid'] .customer-shell .menu-card-body .dish-name-ko {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.35;
+  color: var(--text-muted);
+}
+
+[data-menu-size='grid'] .customer-shell .menu-card-desc {
+  margin-top: 3px;
+  font-size: 12.5px;
+  line-height: 1.45;
+}
+
+[data-menu-size='grid'] .customer-shell .menu-card-footer {
+  flex-wrap: nowrap;
+  gap: 8px;
+  padding: 10px 2px 0;
+}
+
+[data-menu-size='grid'] .customer-shell .menu-card-price {
+  font-size: 16px;
+}
+
+[data-menu-size='grid'] .customer-shell .menu-card-add {
+  flex: none;
+  width: var(--add-size);
+  height: var(--add-size);
+  border-radius: 50%;
+  box-shadow: 0 2px 6px rgba(234, 88, 12, 0.25);
+}
+
+[data-menu-size='grid'] .customer-shell .menu-card-footer .badge {
+  white-space: nowrap;
+}
+
+/* Single-column sizes keep their own layout; give their photos the same landscape frame. */
+:is([data-menu-size='list'], [data-menu-size='large']) .customer-shell .menu-card {
+  padding-bottom: 4px;
+}
+
+[data-menu-size='list'] .customer-shell .menu-card-photo {
+  aspect-ratio: 1;
+  border-radius: var(--radius-photo);
+}
+
+[data-menu-size='large'] .customer-shell .menu-card-photo {
+  aspect-ratio: 3 / 2;
+  margin: var(--space-3) var(--space-3) 0;
+  width: auto;
+  border-radius: var(--radius-photo);
+}
+
+/* --- Table order bar ------------------------------------------------------- */
+
+.customer-shell .table-order {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: calc(var(--bottom-bar-h) + var(--safe-bottom) + 10px);
+  z-index: 45;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  padding: 0 16px;
+  pointer-events: none;
+}
+
+.customer-shell .table-order > * {
+  pointer-events: auto;
+}
+
+.customer-shell .table-order-bar {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 2px 6px;
+  width: auto;
+  max-width: min(100%, 440px);
+  height: auto;
+  min-height: var(--order-bar-h);
+  padding: 9px 16px;
+  border: 1px solid var(--brand-line);
+  border-radius: 14px;
+  background: var(--brand-tint);
+  color: var(--brand-text);
+  font-size: 14px;
+  font-weight: var(--weight-heading);
+  line-height: 1.3;
+  box-shadow: var(--shadow-float);
+}
+
+.table-order-main,
+.table-order-meta {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  white-space: nowrap;
+}
+
+.customer-shell .table-order-bar:hover {
+  border-color: var(--brand);
+  transform: none;
+}
+
+.customer-shell .table-order-bar svg {
+  flex: none;
+}
+
+
+.customer-shell .table-order-total {
+  padding: 0;
+  font-size: inherit;
+  font-weight: var(--weight-display);
+}
+
+.table-order-dot {
+  opacity: 0.6;
+}
+
+.table-order-bar[data-wrapped='true'] .table-order-meta > .table-order-dot:first-child {
+  display: none;
+}
+
+.table-order-undo {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: var(--tap-target);
+  padding: 6px 16px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-pill);
+  background: var(--bg);
+  color: var(--ink);
+  font-size: 14px;
+  font-weight: var(--weight-heading);
+  box-shadow: var(--shadow-float);
+}
+
+/* Room for the floating bar under the last row, so prices and Add stay reachable. */
+.customer-shell .browse-menu {
+  padding-bottom: calc(var(--order-bar-h) + 44px);
+}
+
+.customer-shell:has(.table-order-undo) .browse-menu {
+  padding-bottom: calc(var(--order-bar-h) + var(--tap-target) + 52px);
+}
+
+.app-shell:has(.table-order) > .toast-region {
+  bottom: calc(var(--bottom-bar-h) + var(--order-bar-h) + var(--safe-bottom) + 24px);
+}
+
+/* --- Bottom navigation ----------------------------------------------------- */
+
+.customer-shell .bottom-bar {
+  justify-content: center;
+  padding-bottom: var(--safe-bottom);
+  border-top: 1px solid var(--line);
+  background: var(--bg);
+  box-shadow: 0 -2px 12px rgba(22, 33, 58, 0.04);
+}
+
+/* The tabs line up with the content column on tablets instead of spreading edge to edge. */
+.customer-shell .bottom-bar-item {
+  flex: 1 1 0;
+  max-width: calc(var(--visit-width) / 3);
+  min-height: var(--bottom-bar-h);
+  padding: 8px 4px 6px;
+  color: var(--field-text);
+  font-size: 12.5px;
+}
+
+.customer-shell .bottom-bar-item.active {
+  color: var(--brand-strong);
+  font-weight: var(--weight-heading);
+}
+
+.customer-shell .bottom-bar-item.active::after {
+  left: 16%;
+  right: 16%;
+  height: 3px;
+  border-radius: 0 0 3px 3px;
+  background: var(--brand);
+}
+
+.customer-shell .bottom-bar-count {
+  top: 5px;
+  right: auto;
+  left: calc(50% + 4px);
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  border-radius: var(--radius-pill);
+  background: var(--brand);
+  color: var(--on-brand);
+  font-size: 11px;
+  font-weight: var(--weight-display);
+  line-height: 18px;
+  box-shadow: 0 0 0 2px var(--bg);
+}
+
+/* --- Easier Mode ----------------------------------------------------------- */
+
+[data-easy='true'] {
+  --tap-target: 60px;
+  --h-btn: 60px;
+  --h-icon-btn: 60px;
+  --h-input: 60px;
+}
+
+/* Steady Taps already enlarges every control; the size tokens follow so the Add overlap stays aligned. */
+:is([data-easy='true'], [data-steady-taps='true']) .customer-shell {
+  --add-size: 60px;
+  --order-bar-h: 64px;
+}
+
+[data-easy='true'] .customer-shell :is(button, a, select, input:not([type='checkbox'], [type='radio']),
+  .visit-language, .checkbox-field, .display-size-option) {
+  min-height: 60px;
+  min-width: 60px;
+}
+
+/* One compact row: the whole banner is the 60px target, so the action pill can stay small. */
+[data-easy='true'] .easier-banner {
+  min-height: 60px;
+  padding-block: 8px;
+}
+
+[data-easy='true'] .easier-banner-text strong {
+  font-size: 15px;
+  line-height: 1.25;
+}
+
+[data-easy='true'] .easier-banner-action {
+  min-height: 44px;
+  padding-inline: 12px 8px;
+  font-size: 14px;
+}
+
+[data-easy='true'] :is(.menu-search, .help-choose, .visit-help, .visit-display, .visit-language,
+  .table-order-bar, .table-order-undo) {
+  font-size: var(--font-sm);
+}
+
+[data-easy='true'] .customer-shell .visit-step {
+  font-size: var(--font-base);
+}
+
+/* Large text: let the help row stack instead of squeezing. */
+:is([data-menu-size='large'], [data-easy='true']) .visit-utilities {
+  align-items: stretch;
+}
+
+:is([data-menu-size='large'], [data-easy='true']) .help-choose {
+  flex: 1 1 100%;
+}
+
+/* --- Narrow phones --------------------------------------------------------- */
+
+@media (max-width: 380px) {
+  .customer-shell .visit-header {
+    padding-inline: 12px;
+  }
+
+  .easier-banner-wrap,
+  .menu-tools,
+  .visit-utilities-compact {
+    padding-inline: 12px;
+  }
+
+  .easier-banner {
+    gap: 10px;
+    padding-inline: 10px;
+  }
+
+  .easier-banner-action {
+    padding-inline: 10px 6px;
+  }
+
+  .customer-shell .table-order {
+    padding-inline: 12px;
+  }
+
+  .customer-shell .table-order-bar {
+    padding-inline: 12px;
+    font-size: 13px;
+  }
+
+  .table-order-main,
+  .table-order-meta {
+    gap: 4px;
+  }
+
+  .visit-help {
+    padding-inline: 6px;
+  }
+}
+
+/* --- Small or short phones ------------------------------------------------- */
+
+/* Keep the first screen about the food: trim the banner, the help row and the picks. */
+@media (max-width: 374px), (max-height: 700px) {
+  .easier-banner-wrap {
+    padding-top: 10px;
+  }
+
+  .easier-banner {
+    min-height: 52px;
+    padding-block: 8px;
+  }
+
+  /* The description stays available to screen readers. */
+  .easier-banner[data-on='false'] .easier-banner-text span {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    white-space: nowrap;
+  }
+
+  .menu-tools {
+    gap: 8px;
+    padding-top: 10px;
+  }
+
+  .menu-search {
+    min-height: 44px;
+  }
+
+  .customer-shell .popular-picks {
+    padding-block: 6px 10px;
+  }
+
+  .popular-meta {
+    display: none;
+  }
+}
+
+/* Very narrow: Help becomes an icon so the help row stays on one line, and a call in
+   progress drops its bell so the status fits beside the name. */
+@media (max-width: 374px) {
+  .visit-brand-name {
+    font-size: 16px;
+  }
+
+  .customer-shell .visit-call {
+    gap: 5px;
+    padding-inline: 12px;
+  }
+
+  .customer-shell .visit-call[data-called='true'] svg {
+    display: none;
+  }
+
+  .help-choose {
+    padding-inline: 11px 12px;
+    font-size: 13.5px;
+  }
+
+  .visit-help {
+    min-width: 44px;
+    padding-inline: 10px;
+  }
+
+  [data-easy='false'] .visit-help-label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    white-space: nowrap;
+  }
+}
+
+/* --- Wider screens --------------------------------------------------------- */
+
+@media (min-width: 560px) {
+  .popular-card {
+    flex-basis: calc((100% - 24px) / 3);
+  }
+
+  [data-menu-size='grid'] .customer-shell .menu-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+/* --- High contrast --------------------------------------------------------- */
+
+[data-contrast='high'] .customer-shell {
+  --line: #767676;
+  --line-strong: #000000;
+  --field-text: #333333;
+  --canvas: #FFFFFF;
+  --chip-icon-on: #FFFFFF;
+  --fresh-line: #155636;
+}
+
+[data-contrast='high'] .customer-shell :is(.easier-banner, .table-order-bar, .help-choose, .visit-table) {
+  border-color: #000000;
+}

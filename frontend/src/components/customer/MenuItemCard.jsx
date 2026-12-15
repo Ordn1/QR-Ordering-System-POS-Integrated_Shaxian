@@ -1,13 +1,13 @@
-import { Plus } from 'lucide-react';
+import { Flame, Plus } from 'lucide-react';
 import { motion } from 'motion/react';
-import { lazy, useEffect, useCallback, useRef, useState } from 'react';
+import { lazy, useCallback, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
-import { DWELL_THRESHOLD_SEC, DWELL_VISIBILITY_RATIO } from '../../lib/confusionConfig';
 import { peso } from '../../lib/format';
 import { useDragTilt } from '../../hooks/useDragTilt';
 import { useMenuPhoto } from '../../hooks/useMenuPhoto';
 import { useShowcase } from '../../hooks/useShowcase';
+import { spice } from '../../lib/assistance';
 import { menuDepthUrl } from '../../lib/menuImage';
 import { MOVE } from '../../lib/motion';
 import { useUiStore } from '../../store/uiStore';
@@ -23,35 +23,10 @@ export default function MenuItemCard({
   description,
   onAdd,
   onOpen,
-  recordDwell,
-  trackAdd,
 }) {
   const { t } = useTranslation();
   const { src, onError: onPhotoError } = useMenuPhoto(item.image_filename);
   const card = useRef(null);
-  useEffect(() => {
-    if (!recordDwell) return;
-    let timer;
-    let visible = false;
-    const arm = () => {
-      clearTimeout(timer);
-      if (visible && !document.hidden) {
-        timer = setTimeout(() => recordDwell(item.item_id, DWELL_THRESHOLD_SEC), DWELL_THRESHOLD_SEC * 1000);
-      }
-    };
-    const observer = new IntersectionObserver(([entry]) => {
-      visible = entry.intersectionRatio >= DWELL_VISIBILITY_RATIO;
-      arm();
-    }, { threshold: DWELL_VISIBILITY_RATIO });
-    observer.observe(card.current);
-    document.addEventListener('visibilitychange', arm);
-    return () => {
-      clearTimeout(timer);
-      observer.disconnect();
-      document.removeEventListener('visibilitychange', arm);
-    };
-  }, [item.item_id, recordDwell]);
-
   const photo = useRef(null);
   const photoBox = useRef(null);
   const menuSize = useUiStore((state) => state.display.menuSize);
@@ -62,16 +37,16 @@ export default function MenuItemCard({
   const markReady = useCallback(() => setReady(true), []);
 
   return (
-    <article ref={card} className="menu-card" data-item-id={item.item_id}>
+    <article ref={card} className="menu-card" data-item-id={item.item_id} data-sold-out={!item.is_available}>
       <button
         type="button"
         className="menu-card-tap"
         onClick={() => onOpen(item)}
-        aria-label={name}
+        aria-label={name + ' · ' + peso(item.price)}
       >
         <motion.div
           ref={photoBox}
-          className={`menu-card-photo${showcase && ready ? ' live' : ''}`}
+          className={`menu-card-photo dish-photo${showcase && ready ? ' live' : ''}`}
           layoutId={`photo-${item.item_id}`}
           transition={MOVE}
           {...(showcase && !steadyTaps ? handlers : {})}
@@ -114,7 +89,17 @@ export default function MenuItemCard({
               {item.name_ko}
             </p>
           ) : null}
-          {description ? <p className="menu-card-desc">{description}</p> : null}
+          {spice(item) === 'spicy' || description ? (
+            <p className="menu-card-desc">
+              {spice(item) === 'spicy' ? (
+                <span className="dish-flag">
+                  <Flame size={13} strokeWidth={2.25} aria-hidden="true" />
+                  {t('food.spicy')}
+                </span>
+              ) : null}
+              {description}
+            </p>
+          ) : null}
         </div>
       </button>
       <div className="menu-card-footer">
@@ -123,12 +108,12 @@ export default function MenuItemCard({
           <button
             type="button"
             className="menu-card-add"
-            ref={trackAdd?.('add')}
+            data-action="add"
             onClick={(e) => {
               e.stopPropagation();
               onAdd(item, 1, photo.current);
             }}
-            aria-label={t('menu.addToCart')}
+            aria-label={`${t('menu.addToCart')} · ${name}`}
           >
             <Plus size={18} strokeWidth={2.5} aria-hidden="true" />
             <span className="menu-card-add-label">{t('menu.add')}</span>

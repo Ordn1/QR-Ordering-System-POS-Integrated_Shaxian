@@ -17,6 +17,8 @@ class OrderLineWrite(BaseModel):
 
 
 class OrderCreate(BaseModel):
+    quote_id: str = Field(pattern="^[a-f0-9]{64}$")
+    counter_choice: Literal["cash", "card"] | None = None
     items: list[OrderLineWrite] = Field(default_factory=list)
     payment_method: Literal[PaymentMethod.MERCHANT_QR, PaymentMethod.CASHIER]
     language: Language = Language.EN
@@ -31,6 +33,7 @@ class QuoteCreate(BaseModel):
 
 
 class QuoteRead(BaseModel):
+    quote_id: str
     gross_amount: Decimal
     vatable_sales: Decimal
     vat_exempt_sales: Decimal
@@ -67,6 +70,7 @@ class ReceiptLine(BaseModel):
 
 
 class PaymentShareRead(BaseModel):
+    counter_choice: str | None = None
     payment_id: int
     device_id: int | None
     device_number: int | None
@@ -105,6 +109,7 @@ class ReceiptRead(BaseModel):
 
 
 class ShareChoice(BaseModel):
+    counter_choice: Literal["cash", "card"] | None = None
     method: Literal[PaymentMethod.CASHIER, PaymentMethod.MERCHANT_QR]
     reference: str | None = Field(default=None, min_length=1, max_length=64)
     reference_is_suffix: bool = False

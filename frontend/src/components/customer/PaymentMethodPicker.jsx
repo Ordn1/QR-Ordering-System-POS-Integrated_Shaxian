@@ -1,15 +1,16 @@
-import { Check, QrCode, Store } from 'lucide-react';
+import { Check, CreditCard, QrCode, Store } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 
 const methods = [
-  { value: 'cashier', label: 'checkout.payAtCashier', icon: Store },
+  { value: 'cashier', label: 'flow.cash', icon: Store },
+  { value: 'card', label: 'flow.card', icon: CreditCard },
   { value: 'merchant_qr', label: 'ticket.merchant', icon: QrCode },
 ];
 
 export default function PaymentMethodPicker({ method, onChange, qrHint, disabled = false }) {
   const { t } = useTranslation();
   return (
-    <div className="payment-card-grid" role="group" aria-label={t('checkout.payment')}>
+    <div data-action="payment" className="payment-card-grid" role="group" aria-label={t('checkout.payment')}>
       {methods.map(({ value, label, icon: Icon }) => (
         <button key={value} type="button" className={`payment-card${method === value ? ' selected' : ''}`}
           aria-pressed={method === value} disabled={disabled} onClick={() => onChange(value)}>

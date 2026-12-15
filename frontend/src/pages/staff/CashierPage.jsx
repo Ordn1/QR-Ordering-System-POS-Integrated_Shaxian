@@ -9,7 +9,7 @@ import { toast } from '../../store/toastStore';
 
 function Settlement({ ticket, share, run, busy }) {
   const { t } = useTranslation();
-  const [tender, setTender] = useState('cash');
+  const [tender, setTender] = useState(share.counter_choice || 'cash');
   const [amount, setAmount] = useState('');
   const [reference, setReference] = useState('');
   const changeDue = (Math.round(Number(amount) * 100) - Math.round(Number(share.amount) * 100)) / 100;

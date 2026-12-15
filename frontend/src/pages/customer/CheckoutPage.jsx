@@ -10,6 +10,7 @@ import {
   useSearchParams,
 } from 'react-router-dom';
 
+import { latestOrders } from '../../api/queue';
 import { placeOrder, quoteOrder } from '../../api/orders';
 import { fetchTableCart, syncDeviceCart } from '../../api/sessions';
 import Button from '../../components/shared/Button';
@@ -38,7 +39,7 @@ export default function CheckoutPage() {
   const { qrToken } = useParams();
   const [searchParams] = useSearchParams();
   const navigate = useNavigate();
-  const { trackControl, completed } = useOutletContext();
+  const { assist, method, setMethod, blocked, revision } = useOutletContext();
   const session = useSessionStore((state) => state.session);
   const lines = useCartStore((state) => state.lines);
 
@@ -47,7 +48,10 @@ export default function CheckoutPage() {
     requestedScope || (session?.group_mode ? 'split' : 'single');
 
   const [activeScope, setActiveScope] = useState(initialScope);
-  const [method, setMethod] = useState('cashier');
+  const [retry, setRetry] = useState(0);
+  const [failed, setFailed] = useState(false);
+  const [uncertain, setUncertain] = useState(false);
+  const submitting = useRef(false);
   const [placing, setPlacing] = useState(false);
   const [quote, setQuote] = useState(null);
   const [displayLines, setDisplayLines] = useState(lines);
@@ -62,7 +66,8 @@ export default function CheckoutPage() {
     discountedShares.length > 0 && discountedShares.every((share) => share.pays_at_cashier)
       ? discountedShares[0]
       : null;
-  const chosenMethod = method;
+  const separateCounterShares = activeScope !== 'table' && quote && Number(quote.my_net_amount) === 0;
+  const chosenMethod = separateCounterShares ? 'cashier' : method;
 
   useEffect(() => {
     if (!quote?.discount_applied) {
@@ -82,12 +87,11 @@ export default function CheckoutPage() {
 
     async function loadQuoteAndLines() {
       setLoadingScope(true);
+      setFailed(false);
       setQuote(null);
       try {
         if (lines.length > 0) {
-          await syncDeviceCart(session.session_id, cartPayload(lines), i18n.language).catch(
-            () => { },
-          );
+          await syncDeviceCart(session.session_id, cartPayload(lines), i18n.language);
         }
 
         const tableCart = await fetchTableCart(session.session_id, i18n.language);
@@ -113,6 +117,7 @@ export default function CheckoutPage() {
           .filter((s) => s.payment_status !== 'paid')
           .flatMap((s) =>
             s.lines.map((l) => ({
+              owner: s.display_name || t(s.is_me ? 'people.me' : 'split.device', { number: s.device_number }),
               item_id: l.item_id,
               name: l.name,
               price: l.unit_price,
@@ -152,9 +157,9 @@ export default function CheckoutPage() {
         if (!cancelled && !placedRef.current) {
           setQuote(nextQuote);
         }
-      } catch (error) {
+      } catch {
         if (!cancelled && !placedRef.current) {
-          toast.error(error.message);
+          setFailed(true);
         }
       } finally {
         if (!cancelled && !placedRef.current) {
@@ -167,13 +172,30 @@ export default function CheckoutPage() {
     return () => {
       cancelled = true;
     };
-  }, [session?.session_id, session?.group_mode, lines, requestedScope, i18n.language, navigate, qrToken]);
+  }, [session?.session_id, session?.group_mode, lines, requestedScope, i18n.language, navigate, qrToken, retry, revision, t]);
 
   if (!loadingScope && displayLines.length === 0 && lines.length === 0 && !placing) {
     return <Navigate to={`/t/${qrToken}/cart`} replace />;
   }
 
+  async function checkResult() {
+    setUncertain(true);
+    try {
+      const tickets = await latestOrders(session.session_id);
+      const current = tickets.find(ticket => ticket.status === 'pending');
+      if (current) {
+        placedRef.current = true;
+        navigate('/t/' + qrToken + '/receipt?txn_id=' + current.txn_id, { replace: true });
+      } else {
+        setUncertain(false);
+        setFailed(true);
+      }
+    } catch { toast.error(t('flow.uncertain')); }
+  }
+
   async function submit() {
+    if (submitting.current || !quote || blocked || uncertain) return;
+    submitting.current = true;
     setPlacing(true);
     try {
       const itemsToSend = ownItems(lines);
@@ -184,23 +206,27 @@ export default function CheckoutPage() {
 
       const receipt = await placeOrder(session.session_id, {
         items: itemsToSend,
-        payment_method: chosenMethod,
+        payment_method: chosenMethod === 'card' ? 'cashier' : chosenMethod,
+        quote_id: quote.quote_id,
+        counter_choice: chosenMethod === 'card' ? 'card' : chosenMethod === 'cashier' ? 'cash' : null,
         language: langCode,
         checkout_scope: activeScope,
       });
 
       placedRef.current = true;
       useCartStore.getState().clear();
-      completed?.('place');
+      assist.action('place');
 
       toast.success(t('checkout.placed'));
       navigate(`/t/${qrToken}/receipt?txn_id=${receipt.txn_id}`, {
         state: { receipt, placedAt: Date.now() },
         replace: true,
       });
-    } catch (error) {
-      toast.error(error.message);
+    } catch {
+      setQuote(null);
+      await checkResult();
     } finally {
+      submitting.current = false;
       setPlacing(false);
     }
   }
@@ -210,7 +236,7 @@ export default function CheckoutPage() {
       <div className="customer-page-head">
         <h1>
           {activeScope === 'table'
-            ? `${t('checkout.title')} · Entire Table`
+            ? `${t('checkout.title')} · ${t('cart.payWholeTable')}`
             : activeScope === 'split'
               ? `${t('checkout.title')} · ${t('split.title')}`
               : t('checkout.title')}
@@ -231,6 +257,7 @@ export default function CheckoutPage() {
               <span className="checkout-item-qty">{line.quantity}×</span>
               <span className="checkout-item-name">
                 {line.name}
+                {line.owner && <small> · {line.owner}</small>}
                 {line.for_device_id ? (
                   <span className="checkout-item-for">
                     {t('people.forName', { name: companionName(session, line.for_device_id) })}
@@ -313,7 +340,7 @@ export default function CheckoutPage() {
           </dl>
         ) : null}
 
-        {quote?.shares?.some((share) => share.pays_at_cashier) ? (
+        {activeScope !== 'table' && quote?.shares?.some((share) => share.pays_at_cashier) ? (
           <ul className="checkout-people">
             {quote.shares
               .filter((share) => share.pays_at_cashier)
@@ -341,21 +368,27 @@ export default function CheckoutPage() {
         </AnimatePresence>
       </section>
 
-      <section className="payment-options-section">
+      {!separateCounterShares && <section className="payment-options-section">
         <h2 className="section-title-sm">{t('checkout.payment')}</h2>
-        <PaymentMethodPicker method={chosenMethod} onChange={setMethod}
+        <PaymentMethodPicker method={chosenMethod} onChange={next => { assist.action('method', next); setMethod(next); }}
           qrHint={t(onlineBlocked ? 'checkout.onlineNeedsId' : 'ticket.openPayment')} />
-      </section>
+      </section>}
 
+      {quote?.discount_status === 'pending' && <p>{t('ticket.id')}</p>}
+      {activeScope === 'split' && Number(quote?.my_net_amount) > 0 && <p>{t('split.payShare')} · {peso(quote.my_net_amount)}</p>}
+      {loadingScope && <p aria-busy="true">{t('flow.calculating')}</p>}
+      {(failed || uncertain) && <div role="alert">{t(uncertain ? 'flow.uncertain' : 'flow.quoteError')}
+        <Button onClick={uncertain ? checkResult : () => setRetry(n => n+1)}>{t('entry.retry')}</Button>
+      </div>}
       <div className="checkout-submit-wrap">
         <Button
           variant="checkout"
-          disabled={loadingScope || !quote}
+          disabled={loadingScope || !quote || blocked || uncertain || failed}
           loading={placing}
-          ref={trackControl?.('place')}
+          data-action="place"
           onClick={submit}
         >
-          {t('checkout.placeOrder')} {quote ? `· ${peso(quote.net_amount)}` : ''}
+          {t('checkout.placeOrder')} {quote ? `· ${peso(activeScope === 'split' && Number(quote.my_net_amount) > 0 ? quote.my_net_amount : quote.net_amount)}` : ''}
         </Button>
       </div>
     </main>

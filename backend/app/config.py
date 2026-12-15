@@ -29,6 +29,10 @@ class Settings(BaseSettings):
 
     MAX_PRIORITY_SKIPS: int = 3
 
+    DEMO_RECOMMENDATIONS: bool = False
+    DEMO_SEED: int = 9947
+    DEMO_BASKETS: int = 300
+
     DWELL_THRESHOLD_SEC: int = 45
     BACKNAV_THRESHOLD: int = 3
     CONFUSION_WINDOW_SEC: int = 120

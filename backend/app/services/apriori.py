@@ -1,133 +1,91 @@
-"""Apriori rule generation — the Phase A batch job of Algorithms.md §3.
-
-Reads completed transactions, segments them by the session's declared ordering
-context, and mines association rules per segment with mlxtend. Each segment gets
-its own rule set, which is what lets the same item pair carry a different lift
-depending on who ordered it.
-
-MIN_SUPPORT is 0.08. On the 48-order generated seed history (11–19 baskets per
-segment) that admits rules resting on one or two orders, so a larger history, such as
-seeds/transactions.csv, is what makes the rule set trustworthy.
-
-Ordering is fully determined — baskets by transaction, ties broken by confidence and
-then support — so the same history always mines the same stored rules.
-"""
-
-from dataclasses import dataclass
+"""Restaurant-wide Apriori. Only scheduled, CLI or administrator jobs mine rules."""
+import asyncio
+from collections import Counter
+from dataclasses import asdict, dataclass
 from decimal import Decimal
 
 import pandas as pd
 from mlxtend.frequent_patterns import apriori, association_rules
 from mlxtend.preprocessing import TransactionEncoder
-from sqlalchemy import delete, select
+from sqlalchemy import delete, select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.models import (
-    AprioriRule,
-    AuditLog,
-    Category,
-    MenuItem,
-    Session,
-    Transaction,
-    TransactionItem,
-)
-from app.models.enums import SessionType, TxnStatus
+from app.config import settings
+from app.models import AprioriRule, AuditLog, Category, MenuItem, Session, Transaction, TransactionItem
+from app.models.enums import TxnStatus
+from seeds.history import simulate
 
 MIN_SUPPORT = 0.08
 MIN_LIFT = 1.05
-MAX_RULES_PER_SEGMENT = 12
-QUANTISE = Decimal("0.0001")
+MAX_RULES = 12
 
 
 @dataclass(frozen=True)
-class SegmentReport:
-    segment: str
+class Report:
+    is_test: bool
     baskets: int
     itemsets: int
     rules: int
 
 
-def _mine(baskets: list[list[str]]) -> tuple[pd.DataFrame, pd.DataFrame]:
-    """Frequent itemsets to association rules, single-item consequents only."""
+def _mine(baskets):
+    if not baskets:
+        return 0, []
     encoder = TransactionEncoder()
-    frame = pd.DataFrame(
-        encoder.fit(baskets).transform(baskets), columns=encoder.columns_
-    )
-    itemsets = apriori(frame, min_support=MIN_SUPPORT, use_colnames=True)
-    if itemsets.empty:
-        return itemsets, pd.DataFrame()
+    frame = pd.DataFrame(encoder.fit_transform(baskets), columns=encoder.columns_)
+    frequent = apriori(frame, min_support=MIN_SUPPORT, use_colnames=True)
+    if frequent.empty or not any(len(items) > 1 for items in frequent.itemsets):
+        return len(frequent), []
+    rules = association_rules(frequent, metric="lift", min_threshold=MIN_LIFT)
+    rows = [
+        dict(antecedents=sorted(row.antecedents), consequents=sorted(row.consequents),
+             support=row.support, confidence=row.confidence, lift=row.lift)
+        for row in rules.itertuples() if len(row.consequents) == 1
+    ]
+    rows.sort(key=lambda r: (-r["lift"], -r["confidence"], -r["support"],
+                             r["antecedents"], r["consequents"]))
+    return len(frequent), rows[:MAX_RULES]
 
-    rules = association_rules(itemsets, metric="lift", min_threshold=1.0)
-    rules = rules[rules["consequents"].apply(len) == 1]
-    rules = rules[rules["lift"] >= MIN_LIFT]
-    rules = rules.sort_values(
-        ["lift", "confidence", "support"], ascending=False, kind="mergesort"
-    ).head(MAX_RULES_PER_SEGMENT)
-    return itemsets, rules
 
-
-# Create
-async def generate(
-    db: AsyncSession, staff_id: str | None = None
-) -> list[SegmentReport]:
-    """Mine every segment, replace the stored rule set, and record an audit log entry."""
+async def baskets_for(db, demo, count, seed):
+    if demo:
+        rows = await db.execute(select(MenuItem.name_en, MenuItem.item_id)
+            .join(Category).where(~Category.is_archived).order_by(MenuItem.item_id))
+        return simulate(dict(rows.all()), count, seed)
     rows = await db.execute(
-        select(Session.session_type, Transaction.txn_id, MenuItem.item_id)
-        .join(Transaction, Transaction.session_id == Session.session_id)
+        select(Transaction.txn_id, TransactionItem.item_id)
         .join(TransactionItem, TransactionItem.txn_id == Transaction.txn_id)
+        .join(Session, Session.session_id == Transaction.session_id)
         .join(MenuItem, MenuItem.item_id == TransactionItem.item_id)
         .join(Category, Category.cat_id == MenuItem.cat_id)
-        .where(Transaction.status != TxnStatus.VOIDED, Category.is_archived.is_(False))
-        .order_by(Transaction.txn_id, MenuItem.item_id)
+        .where(Transaction.status == TxnStatus.COMPLETED, ~Session.is_test, ~Category.is_archived)
+        .distinct().order_by(Transaction.txn_id, TransactionItem.item_id)
     )
+    groups = {}
+    for txn, item in rows:
+        groups.setdefault(txn, []).append(item)
+    return list(groups.values())
 
-    grouped: dict[SessionType, dict[int, set[str]]] = {
-        segment: {} for segment in SessionType
-    }
-    for segment, txn_id, item_id in rows.all():
-        grouped[segment].setdefault(txn_id, set()).add(item_id)
 
-    reports: list[SegmentReport] = []
-    await db.execute(delete(AprioriRule))
-
-    for segment in SessionType:
-        baskets = [sorted(items) for items in grouped[segment].values()]
-        if not baskets:
-            reports.append(SegmentReport(segment.value, 0, 0, 0))
-            continue
-
-        itemsets, rules = _mine(baskets)
-
-        for _, rule in rules.iterrows():
-            db.add(
-                AprioriRule(
-                    session_type=segment,
-                    antecedents=sorted(rule["antecedents"]),
-                    consequents=sorted(rule["consequents"]),
-                    support=Decimal(str(rule["support"])).quantize(QUANTISE),
-                    confidence=Decimal(str(rule["confidence"])).quantize(QUANTISE),
-                    lift=Decimal(str(rule["lift"])).quantize(QUANTISE),
-                )
-            )
-
-        reports.append(
-            SegmentReport(segment.value, len(baskets), len(itemsets), len(rules))
-        )
-
-    db.add(
-        AuditLog(
-            staff_id=staff_id,
-            action="apriori_batch_run",
-            entity_type="apriori_rules",
-            entity_id=None,
-            after_state={
-                "min_support": MIN_SUPPORT,
-                "min_lift": MIN_LIFT,
-                "segments": [vars(r) for r in reports],
-            },
-        )
-    )
-
-    # Commit
+async def generate(db: AsyncSession, staff_id=None, *, demo=None, count=None, seed=None):
+    demo = settings.DEMO_RECOMMENDATIONS if demo is None else demo
+    count = settings.DEMO_BASKETS if count is None else count
+    seed = settings.DEMO_SEED if seed is None else seed
+    await db.execute(text("SELECT pg_advisory_xact_lock(9947, :mode)"), {"mode": int(demo)})
+    baskets = await baskets_for(db, demo, count, seed)
+    sets, rows = await asyncio.to_thread(_mine, baskets)
+    await db.execute(delete(AprioriRule).where(AprioriRule.is_test == demo,
+                                               AprioriRule.basket_count.is_not(None)))
+    for row in rows:
+        metrics = {key: Decimal(str(row[key])).quantize(Decimal("0.0001"))
+                   for key in ("support", "confidence", "lift")}
+        db.add(AprioriRule(is_test=demo, basket_count=len(baskets), antecedents=row["antecedents"],
+                           consequents=row["consequents"], **metrics))
+    report = Report(demo, len(baskets), sets, len(rows))
+    counts = Counter(item for basket in baskets for item in set(basket)) if demo else {}
+    ranking = sorted(counts, key=lambda item: (-counts[item], item))
+    db.add(AuditLog(staff_id=staff_id, action="apriori_batch_run", entity_type="apriori_rules",
+                    after_state={**asdict(report), "min_support": MIN_SUPPORT, "min_lift": MIN_LIFT,
+                                 "seed": seed if demo else None, "ranking": ranking}))
     await db.commit()
-    return reports
+    return [report]

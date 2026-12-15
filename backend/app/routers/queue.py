@@ -166,7 +166,7 @@ async def build_entries(db: DbSession, rows: list) -> list[QueueEntryRead]:
                 id_verified=bool(claim and claim.verified_by and claim.id_presented),
                 shares=[CounterShareRead(payment_id=p.payment_id, device_id=p.device_id,
                             **order_service.share_label(labels.get(p.device_id), None),
-                            is_me=False, amount=p.amount, method=p.method, status=p.status,
+                            is_me=False, amount=p.amount, method=p.method, counter_choice=p.counter_choice, status=p.status,
                             merchant_reference=p.merchant_reference,
                             merchant_reference_is_suffix=p.merchant_reference_is_suffix) for p in txn_payments] if status != PaymentStatus.PAID else [],
                 session_type=session.session_type,
@@ -250,3 +250,10 @@ async def order_status(
         net_amount=transaction.net_amount,
         payment_status=order_service.aggregate_payment_status(payments),
     )
+
+
+@router.post("/assistance/{request_id}/resolve", response_model=AssistanceRead)
+async def close_call(request_id: int, db: DbSession, staff: AnyStaff):
+    request = await assistance_service.close_request(db, request_id)
+    await events.publish_assistance_changed(request.session_id)
+    return assistance_service.to_read(request)

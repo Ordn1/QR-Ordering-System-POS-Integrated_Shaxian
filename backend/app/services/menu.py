@@ -4,7 +4,8 @@ from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.exceptions import BusinessRuleError, ConflictError, NotFoundError
-from app.models import AuditLog, Category, MenuItem, TransactionItem
+from app.models import AuditLog, Category, MenuItem, Session, Transaction, TransactionItem
+from app.models.enums import TxnStatus
 from app.schemas.menu import CategoryWrite, MenuItemWrite
 
 _FRONTEND_MENU_DIR = (
@@ -14,6 +15,41 @@ _FRONTEND_MENU_DIR = (
 # Keep retired dishes available for receipt and order-history joins.
 _CATALOG_CATEGORIES = select(Category).where(Category.is_archived.is_(False))
 _CATALOG_ITEMS = select(MenuItem).join(Category).where(Category.is_archived.is_(False))
+
+POPULAR_LIMIT = 6
+
+
+def bestseller_of(sales: list[tuple[str, int]]) -> str | None:
+    """Name a bestseller only when one dish strictly outsold every other dish on the menu."""
+    if not sales or (len(sales) > 1 and sales[0][1] <= sales[1][1]):
+        return None
+    return sales[0][0]
+
+
+async def best_sellers(db: AsyncSession, limit: int = POPULAR_LIMIT) -> tuple[list[str], str | None]:
+    """Rank the current menu by servings sold in completed, non-test orders.
+
+    Retired dishes and hidden categories are not on the menu and are left out. Sold-out
+    dishes still count toward the bestseller check, so no dish is called the bestseller
+    while a sold-out dish outsold it. Only orderable dishes are returned.
+    """
+    units = func.sum(TransactionItem.quantity)
+    orders = func.count(func.distinct(Transaction.txn_id))
+    rows = await db.execute(
+        select(TransactionItem.item_id, units, MenuItem.is_available)
+        .join(Transaction, Transaction.txn_id == TransactionItem.txn_id)
+        .join(Session, Session.session_id == Transaction.session_id)
+        .join(MenuItem, MenuItem.item_id == TransactionItem.item_id)
+        .join(Category, Category.cat_id == MenuItem.cat_id)
+        .where(Transaction.status == TxnStatus.COMPLETED, Session.is_test.is_(False),
+               Category.is_archived.is_(False), Category.is_active.is_(True))
+        .group_by(TransactionItem.item_id, MenuItem.is_available)
+        .order_by(units.desc(), orders.desc(), TransactionItem.item_id)
+    )
+    sales = [(item_id, int(total), available) for item_id, total, available in rows]
+    leader = bestseller_of([(item_id, total) for item_id, total, _ in sales])
+    ranked = [item_id for item_id, _, available in sales if available][:limit]
+    return ranked, leader if leader in ranked else None
 
 
 async def list_categories(db: AsyncSession, *, active_only: bool = False) -> list[Category]:

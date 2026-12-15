@@ -1,6 +1,12 @@
 from datetime import UTC, datetime
 
+from uuid import uuid4
+from sqlalchemy import select
 from fastapi import APIRouter
+
+from app.core.exceptions import ConflictError
+from app.models import AnalyticsEvent
+from app.models.enums import EventType
 
 from app.config import settings
 from app.core.customer import CurrentDevice
@@ -8,14 +14,13 @@ from app.core.deps import AdminStaff, DbSession
 from app.schemas.analytics import (
     AnalyticsSummary,
     AprioriRunRead,
-    SegmentReportRead,
+    BatchReportRead,
     VerificationRow,
 )
 from app.schemas.recommendation import (
     EventWrite,
     RecommendationRequest,
     RecommendationResponse,
-    Suggestion,
 )
 from app.services import analytics as analytics_service
 from app.services import apriori as apriori_service
@@ -32,23 +37,31 @@ async def recommend(
     db: DbSession,
     device: CurrentDevice,
 ) -> RecommendationResponse:
-    ordering_session = await session_service.get_session(db, session_id)
     await session_service.lock_session(db, session_id)
-    count, last = await analytics_service.trigger_history(db, session_id)
-    response = RecommendationResponse(segment=ordering_session.session_type.value, suggestions=[])
+    await db.refresh(device)
+    session = await session_service.get_session(db, session_id)
+    response = RecommendationResponse(is_test=settings.DEMO_RECOMMENDATIONS)
+    if session.ended_at or device.food_hidden or payload.for_device_id != device.active_recipient:
+        return response
+    count, last = await analytics_service.trigger_history(db, session_id, device.device_id)
     if count >= settings.CONFUSION_MAX_PER_SESSION or (
-        last and (datetime.now(UTC) - datetime.fromisoformat(last)).total_seconds() < settings.CONFUSION_COOLDOWN_SEC
+        last and (datetime.now(UTC) - datetime.fromisoformat(last)).total_seconds()
+        < settings.CONFUSION_COOLDOWN_SEC
     ):
         return response
-    if payload.dismissed:
-        response.offer_assistance = True
-    else:
-        suggestions = await recommendation_service.recommend(
-            db, ordering_session.session_type, payload.cart, payload.language.value
-        )
-        response.suggestions = [Suggestion(**item) for item in suggestions]
-    await analytics_service.record(db, session_id, analytics_service.TRIGGER_EVENT, "menu",
-                                  {"signals": sorted(payload.signals), "device_id": device.device_id})
+    owner = device.active_recipient or device.device_id
+    lines = await session_service.draft_lines(db, session_id)
+    cart = {item for item, _, diner in lines if diner == owner}
+    if set(payload.cart) != cart:
+        return response
+    response.offer_id = uuid4()
+    response.suggestions = await recommendation_service.recommend(
+        db, cart, {item for item, _, _ in lines}
+    )
+    await analytics_service.record(db, session_id, analytics_service.TRIGGER_EVENT, "menu", {
+        "signals": sorted(payload.signals), "device_id": device.device_id,
+        "offer_id": str(response.offer_id), "is_test": response.is_test,
+    })
     return response
 
 
@@ -74,7 +87,7 @@ async def run_apriori(db: DbSession, staff: AdminStaff) -> AprioriRunRead:
         min_support=apriori_service.MIN_SUPPORT,
         min_lift=apriori_service.MIN_LIFT,
         generated_at=datetime.now(UTC).isoformat(),
-        segments=[SegmentReportRead(**vars(report)) for report in reports],
+        batches=[BatchReportRead(**vars(report)) for report in reports],
     )
 
 
@@ -91,6 +104,19 @@ async def record_event(
     metadata = payload.model_dump(
         mode="json", exclude={"event_type", "screen_id"}, exclude_none=True
     )
+    metadata["device_id"] = device.device_id
+    if payload.event_type.value.startswith("recommendation_"):
+        trigger = await db.scalar(select(AnalyticsEvent).where(
+            AnalyticsEvent.session_id == session_id,
+            AnalyticsEvent.event_type == EventType.RECOMMENDATION_TRIGGER,
+            AnalyticsEvent.metadata_["device_id"].astext == str(device.device_id),
+            AnalyticsEvent.metadata_["offer_id"].astext == str(payload.offer_id),
+        ))
+        if not trigger:
+            raise ConflictError("This offer is no longer active.")
+        metadata["is_test"] = trigger.metadata_["is_test"]
+        if payload.event_type == EventType.RECOMMENDATION_DISMISSED:
+            device.food_hidden = True
     await analytics_service.record(
-        db, session_id, payload.event_type, payload.screen_id, metadata or None
+        db, session_id, payload.event_type, payload.screen_id, metadata
     )

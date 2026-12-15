@@ -66,6 +66,12 @@ class PrintStatus(str, Enum):
 
 
 class EventType(str, Enum):
+    RECOMMENDATION_OPENED = "recommendation_opened"
+    ASSIST_UNDONE = "assist_undone"
+    NAV_TRIGGERED = "nav_triggered"
+    NAV_SHOWN = "nav_shown"
+    NAV_DISMISSED = "nav_dismissed"
+    HELP_REQUESTED = "help_requested"
     DWELL_TIMEOUT = "dwell_timeout"
     BACK_NAVIGATION = "back_navigation"
     CART_ABANDON = "cart_abandon"

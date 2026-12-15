@@ -3,6 +3,7 @@ from typing import Any
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.config import settings
 from app.models import (
     AnalyticsEvent,
     AssistanceRequest,
@@ -38,12 +39,13 @@ async def record(
     return event
 
 
-async def trigger_history(db: AsyncSession, session_id: int) -> tuple[int, str | None]:
+async def trigger_history(db: AsyncSession, session_id: int, device_id: int) -> tuple[int, str | None]:
     """Recover the session's trigger count and last trigger time across a page refresh."""
     row = await db.execute(
         select(func.count(), func.max(AnalyticsEvent.occurred_at)).where(
             AnalyticsEvent.session_id == session_id,
             AnalyticsEvent.event_type == TRIGGER_EVENT,
+            AnalyticsEvent.metadata_["device_id"].astext == str(device_id),
         )
     )
     count, last = row.one()
@@ -58,7 +60,7 @@ async def sales_by_day(db: AsyncSession, days: int = 14) -> list[dict[str, Any]]
             func.count().label("orders"),
             func.coalesce(func.sum(Transaction.net_amount), 0).label("net"),
         )
-        .where(Transaction.status != TxnStatus.VOIDED)
+        .where(Transaction.status == TxnStatus.COMPLETED, Transaction.session_id.in_(select(Session.session_id).where(~Session.is_test)))
         .group_by(Transaction.queue_date)
         .order_by(Transaction.queue_date.desc())
         .limit(days)
@@ -78,7 +80,7 @@ async def top_items(db: AsyncSession, limit: int = 8) -> list[dict[str, Any]]:
         )
         .join(MenuItem, MenuItem.item_id == TransactionItem.item_id)
         .join(Transaction, Transaction.txn_id == TransactionItem.txn_id)
-        .where(Transaction.status != TxnStatus.VOIDED)
+        .where(Transaction.status == TxnStatus.COMPLETED, Transaction.session_id.in_(select(Session.session_id).where(~Session.is_test)))
         .group_by(MenuItem.name_en)
         .order_by(func.sum(TransactionItem.quantity).desc())
         .limit(limit)
@@ -93,7 +95,7 @@ async def segment_mix(db: AsyncSession) -> list[dict[str, Any]]:
     rows = await db.execute(
         select(Session.session_type, func.count(Transaction.txn_id))
         .join(Transaction, Transaction.session_id == Session.session_id)
-        .where(Transaction.status != TxnStatus.VOIDED)
+        .where(Transaction.status == TxnStatus.COMPLETED, Transaction.session_id.in_(select(Session.session_id).where(~Session.is_test)))
         .group_by(Session.session_type)
     )
     return [{"segment": segment.value, "orders": count} for segment, count in rows.all()]
@@ -103,6 +105,7 @@ async def priority_mix(db: AsyncSession) -> list[dict[str, Any]]:
     """Sessions by *declared* status."""
     rows = await db.execute(
         select(Session.declared_priority_status, func.count())
+        .where(~Session.is_test)
         .group_by(Session.declared_priority_status)
     )
     tally = {status.value: count for status, count in rows.all()}
@@ -121,8 +124,8 @@ async def apriori_rules_list(db: AsyncSession) -> list[dict[str, Any]]:
     }
     rules = list(
         await db.scalars(
-            select(AprioriRule).order_by(
-                AprioriRule.session_type.asc(),
+            select(AprioriRule).where(AprioriRule.basket_count > 0).order_by(
+                AprioriRule.is_test,
                 AprioriRule.lift.desc(),
             )
         )
@@ -130,7 +133,8 @@ async def apriori_rules_list(db: AsyncSession) -> list[dict[str, Any]]:
     return [
         {
             "rule_id": rule.rule_id,
-            "session_type": rule.session_type.value,
+            "is_test": rule.is_test,
+            "basket_count": rule.basket_count,
             "antecedents": [items_by_id.get(item_id, item_id) for item_id in rule.antecedents],
             "consequents": [items_by_id.get(item_id, item_id) for item_id in rule.consequents],
             "support": float(rule.support),
@@ -173,8 +177,11 @@ async def recommendation_funnel(db: AsyncSession) -> dict[str, int]:
     rows = await db.execute(
         select(AnalyticsEvent.event_type, func.count())
         .where(
+            AnalyticsEvent.metadata_["is_test"].as_boolean() == settings.DEMO_RECOMMENDATIONS,
             AnalyticsEvent.event_type.in_(
                 [
+                    EventType.RECOMMENDATION_TRIGGER,
+                    EventType.RECOMMENDATION_OPENED,
                     EventType.RECOMMENDATION_SHOWN,
                     EventType.RECOMMENDATION_ACCEPTED,
                     EventType.RECOMMENDATION_DISMISSED,
@@ -185,6 +192,9 @@ async def recommendation_funnel(db: AsyncSession) -> dict[str, int]:
     )
     tally = {event.value: count for event, count in rows.all()}
     return {
+        "is_test": settings.DEMO_RECOMMENDATIONS,
+        "requested": tally.get("recommendation_trigger", 0),
+        "opened": tally.get("recommendation_opened", 0),
         "shown": tally.get("recommendation_shown", 0),
         "accepted": tally.get("recommendation_accepted", 0),
         "dismissed": tally.get("recommendation_dismissed", 0),
@@ -263,7 +273,7 @@ async def assistance_summary(db: AsyncSession) -> dict[str, Any]:
 
 
 async def headline(db: AsyncSession) -> dict[str, Any]:
-    """Totals across all non-voided orders, plus the priority and trigger shares."""
+    """Totals across all completed live orders, plus the priority and trigger shares."""
     totals = (
         await db.execute(
             select(
@@ -273,19 +283,21 @@ async def headline(db: AsyncSession) -> dict[str, Any]:
                 func.coalesce(func.sum(Transaction.vat_amount), 0),
                 func.coalesce(func.sum(Transaction.discount_amount), 0),
                 func.count().filter(Transaction.is_priority.is_(True)),
-            ).where(Transaction.status != TxnStatus.VOIDED)
+            ).where(Transaction.status == TxnStatus.COMPLETED, Transaction.session_id.in_(select(Session.session_id).where(~Session.is_test)))
         )
     ).one()
 
     orders, gross, net, vat, discount, priority_orders = totals
-    sessions = await db.scalar(select(func.count()).select_from(Session)) or 0
+    sessions = await db.scalar(select(func.count()).select_from(Session).where(~Session.is_test)) or 0
     declared = await db.scalar(
-        select(func.count()).select_from(PriorityVerificationLog)
+        select(func.count()).select_from(PriorityVerificationLog).where(
+            PriorityVerificationLog.session_id.in_(select(Session.session_id).where(~Session.is_test)))
     ) or 0
     triggers = await db.scalar(
         select(func.count())
         .select_from(AnalyticsEvent)
-        .where(AnalyticsEvent.event_type == EventType.RECOMMENDATION_SHOWN)
+        .where(AnalyticsEvent.event_type == EventType.RECOMMENDATION_TRIGGER,
+               AnalyticsEvent.metadata_["is_test"].as_boolean() == settings.DEMO_RECOMMENDATIONS)
     ) or 0
 
     return {

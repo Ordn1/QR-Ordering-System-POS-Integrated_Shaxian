@@ -13,6 +13,7 @@ from app.models import (
     SessionDevice,
     StaffAccount,
     Table,
+    Transaction,
 )
 from app.models.enums import AssistanceReason, EventType, SessionEndReason
 from app.schemas.assistance import AssistanceQueueRead, AssistanceRead
@@ -32,7 +33,8 @@ def to_read(request: AssistanceRequest) -> AssistanceRead:
     return AssistanceRead(
         request_id=request.request_id,
         reason=request.reason,
-        status="open" if request.acknowledged_at is None else "acknowledged",
+        status=("cancelled" if request.cancelled_at else "resolved" if request.resolved_at
+                else "acknowledged" if request.acknowledged_at else "open"),
         requested_at=request.requested_at,
         acknowledged_at=request.acknowledged_at,
         retry_after_seconds=_seconds_left(request, datetime.now(UTC)),
@@ -49,7 +51,7 @@ async def _latest(db: AsyncSession, device_id: int) -> AssistanceRequest | None:
 
 
 async def request_help(
-    db: AsyncSession, session_id: int, device: SessionDevice, reason: AssistanceReason
+    db: AsyncSession, session_id: int, device: SessionDevice, reason: AssistanceReason, txn_id: int | None = None
 ) -> tuple[AssistanceRequest, bool]:
     """Ask for a crew member. One open request per phone, and a short wait after an answer."""
     session = await session_service.get_session(db, session_id)
@@ -62,17 +64,15 @@ async def request_help(
         .with_for_update()
     )
     latest = await _latest(db, device.device_id)
-    if latest is not None and latest.acknowledged_at is None:
+    if latest is not None and not latest.resolved_at and not latest.cancelled_at:
         await db.commit()
         return latest, False
-    if latest is not None:
-        wait = _seconds_left(latest, datetime.now(UTC))
-        if wait:
-            raise RateLimitError(
-                f"A crew member is on the way. You can ask again in {wait} seconds."
-            )
-
-    request = AssistanceRequest(session_id=session_id, device_id=device.device_id, reason=reason)
+    if txn_id is not None:
+        ticket = await db.get(Transaction, txn_id)
+        if ticket is None or ticket.session_id != session_id:
+            raise NotFoundError("Ticket not found at this table.")
+    request = AssistanceRequest(session_id=session_id, device_id=device.device_id, reason=reason,
+                                txn_id=txn_id)
     db.add(request)
     await db.flush()
     db.add(
@@ -94,9 +94,8 @@ async def current_request(
     latest = await _latest(db, device.device_id)
     if latest is None or latest.session_id != session_id:
         return None
-    if latest.acknowledged_at is None:
-        return latest
-    if datetime.now(UTC) - latest.acknowledged_at <= SHOWN_FOR:
+    closed = latest.resolved_at or latest.cancelled_at
+    if not closed or datetime.now(UTC) - closed <= SHOWN_FOR:
         return latest
     return None
 
@@ -112,7 +111,7 @@ async def open_requests(db: AsyncSession) -> list[AssistanceQueueRead]:
             .join(Session, Session.session_id == AssistanceRequest.session_id)
             .join(Table, Table.table_id == Session.table_id)
             .where(
-                AssistanceRequest.acknowledged_at.is_(None),
+                AssistanceRequest.cancelled_at.is_(None), AssistanceRequest.resolved_at.is_(None),
                 or_(
                     Session.ended_at.is_(None),
                     and_(
@@ -131,6 +130,7 @@ async def open_requests(db: AsyncSession) -> list[AssistanceQueueRead]:
             request_id=request.request_id,
             session_id=request.session_id,
             table_number=table_number,
+            txn_id=request.txn_id, acknowledged=request.acknowledged_at is not None,
             device_id=request.device_id,
             device_number=labels[request.device_id].device_number,
             display_name=labels[request.device_id].display_name,
@@ -148,7 +148,7 @@ async def acknowledge(db: AsyncSession, request_id: int, staff_id: str) -> Assis
         .where(AssistanceRequest.request_id == request_id)
         .with_for_update()
     )
-    if request is None:
+    if request is None or request.resolved_at or request.cancelled_at:
         raise NotFoundError("That call for help is no longer listed.")
     if request.acknowledged_at is not None:
         staff = await db.get(StaffAccount, request.acknowledged_by)
@@ -163,10 +163,28 @@ async def acknowledge(db: AsyncSession, request_id: int, staff_id: str) -> Assis
         update(AssistanceRequest)
         .where(
             AssistanceRequest.session_id == request.session_id,
-            AssistanceRequest.acknowledged_at.is_(None),
+            AssistanceRequest.acknowledged_at.is_(None), AssistanceRequest.cancelled_at.is_(None),
         )
         .values(acknowledged_at=datetime.now(UTC), acknowledged_by=staff_id)
     )
     await db.commit()
     await db.refresh(request)
+    return request
+
+
+async def close_request(db, request_id, device=None):
+    request = await db.get(AssistanceRequest, request_id, with_for_update=True)
+    if request is None or (device and request.device_id != device.device_id):
+        raise NotFoundError("Call not found.")
+    if request.cancelled_at or request.resolved_at:
+        return request
+    if device:
+        if request.acknowledged_at:
+            raise ConflictError("Staff are already on the way.")
+        request.cancelled_at = datetime.now(UTC)
+    else:
+        if not request.acknowledged_at:
+            raise ConflictError("Acknowledge this request first.")
+        request.resolved_at = datetime.now(UTC)
+    await db.commit()
     return request
