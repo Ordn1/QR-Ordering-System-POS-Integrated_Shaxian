@@ -124,6 +124,7 @@
 .customer-shell .visit-call {
   grid-area: call;
   justify-self: end;
+  position: relative;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -144,6 +145,13 @@
 
 .customer-shell .visit-call:hover {
   background: var(--brand-hover);
+}
+
+/* A call in progress reads as a status, not as another orange button. */
+.customer-shell .visit-call[data-called='true'] {
+  background: var(--brand-tint);
+  color: var(--brand-text);
+  box-shadow: inset 0 0 0 1.5px var(--brand);
 }
 
 .customer-shell .visit-call:active {
@@ -429,7 +437,7 @@
   display: flex;
   align-items: center;
   gap: 7px;
-  font-size: 20px;
+  font-size: clamp(17px, 5.2vw, 20px);
   font-weight: var(--weight-display);
   line-height: 1.2;
   letter-spacing: -0.01em;
@@ -887,15 +895,17 @@
 /* --- Bottom navigation ----------------------------------------------------- */
 
 .customer-shell .bottom-bar {
-  justify-content: space-around;
+  justify-content: center;
   padding-bottom: var(--safe-bottom);
   border-top: 1px solid var(--line);
   background: var(--bg);
   box-shadow: 0 -2px 12px rgba(22, 33, 58, 0.04);
 }
 
+/* The tabs line up with the content column on tablets instead of spreading edge to edge. */
 .customer-shell .bottom-bar-item {
-  max-width: 170px;
+  flex: 1 1 0;
+  max-width: calc(var(--visit-width) / 3);
   min-height: var(--bottom-bar-h);
   padding: 8px 4px 6px;
   color: var(--field-text);
@@ -1028,15 +1038,92 @@
   }
 }
 
+/* --- Small or short phones ------------------------------------------------- */
+
+/* Keep the first screen about the food: trim the banner, the help row and the picks. */
+@media (max-width: 374px), (max-height: 700px) {
+  .easier-banner-wrap {
+    padding-top: 10px;
+  }
+
+  .easier-banner {
+    min-height: 52px;
+    padding-block: 8px;
+  }
+
+  /* The description stays available to screen readers. */
+  .easier-banner[data-on='false'] .easier-banner-text span {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    white-space: nowrap;
+  }
+
+  .menu-tools {
+    gap: 8px;
+    padding-top: 10px;
+  }
+
+  .menu-search {
+    min-height: 44px;
+  }
+
+  .customer-shell .popular-picks {
+    padding-block: 6px 10px;
+  }
+
+  .popular-meta {
+    display: none;
+  }
+}
+
+/* Very narrow: Help becomes an icon so the help row stays on one line, and a call in
+   progress drops its bell so the status fits beside the name. */
+@media (max-width: 374px) {
+  .visit-brand-name {
+    font-size: 16px;
+  }
+
+  .customer-shell .visit-call {
+    gap: 5px;
+    padding-inline: 12px;
+  }
+
+  .customer-shell .visit-call[data-called='true'] svg {
+    display: none;
+  }
+
+  .help-choose {
+    padding-inline: 11px 12px;
+    font-size: 13.5px;
+  }
+
+  .visit-help {
+    min-width: 44px;
+    padding-inline: 10px;
+  }
+
+  [data-easy='false'] .visit-help-label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    white-space: nowrap;
+  }
+}
+
 /* --- Wider screens --------------------------------------------------------- */
 
-@media (min-width: 740px) {
+@media (min-width: 560px) {
   .popular-card {
     flex-basis: calc((100% - 24px) / 3);
   }
 
-  .popular-add {
-    margin-top: calc(100% * 2 / 3 - var(--add-size) - 8px);
+  [data-menu-size='grid'] .customer-shell .menu-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
   }
 }
 

@@ -37,7 +37,7 @@ export default function VisitUtilities({ onChoose, onDisplay, onHelp, onLanguage
         ) : null}
         <button type="button" className="visit-help" aria-haspopup="dialog" onClick={onHelp}>
           <CircleHelp size={18} strokeWidth={2} aria-hidden="true" />
-          {t('nav.help')}
+          <span className="visit-help-label">{t('nav.help')}</span>
         </button>
         <LanguageSwitch onChange={onLanguage} />
       </div>

@@ -733,7 +733,11 @@
     "easyOn": "Naka-on ang Mas Malaking Text at Simpleng Menu",
     "easyOnBody": "Pareho pa rin ang basket, wika at taong pinag-oorderan mo.",
     "standardSwitch": "Karaniwang Menu",
-    "easyOnShort": "Simpleng Menu: naka-on"
+    "easyOnShort": "Simpleng Menu: naka-on",
+    "callShort": {
+      "open": "Natawag na",
+      "acknowledged": "Papunta na"
+    }
   },
   "food": {
     "start": "Saan magsisimula?",

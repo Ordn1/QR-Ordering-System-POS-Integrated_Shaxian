@@ -733,7 +733,11 @@
     "easyOn": "Bigger Text & Simpler Menu is on",
     "easyOnBody": "Your basket, language and person stay the same.",
     "standardSwitch": "Standard Menu",
-    "easyOnShort": "Simpler Menu is on"
+    "easyOnShort": "Simpler Menu is on",
+    "callShort": {
+      "open": "Called",
+      "acknowledged": "On the way"
+    }
   },
   "food": {
     "start": "Need a starting point?",

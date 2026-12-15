@@ -2,7 +2,7 @@ import { BellRing, Users } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 
 // Restaurant identity, the table the code opened and the Call Staff control.
-export default function VisitHeader({ session, callLabel, onCall }) {
+export default function VisitHeader({ session, callLabel, callShort, onCall }) {
   const { t } = useTranslation();
   const companions = session.companions.length;
   // device_count counts phones only; companions lists the people this phone added.
@@ -30,9 +30,12 @@ export default function VisitHeader({ session, callLabel, onCall }) {
           </span>
         </div>
       </div>
-      <button type="button" className="visit-call" onClick={onCall} aria-haspopup="dialog">
+      <button type="button" className="visit-call" data-called={Boolean(callShort)} onClick={onCall}
+        aria-haspopup="dialog">
         <BellRing size={19} strokeWidth={2} aria-hidden="true" />
-        <span role="status">{callLabel}</span>
+        {/* A call in progress shows one or two words; the full sentence is still announced. */}
+        <span aria-hidden="true">{callShort || callLabel}</span>
+        <span role="status" className="visually-hidden">{callLabel}</span>
       </button>
     </header>
   );

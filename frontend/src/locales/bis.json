@@ -733,7 +733,11 @@
     "easyOn": "Naka-on ang Mas Dakong Letra ug Sayon nga Menu",
     "easyOnBody": "Pareha gihapon ang basket, pinulongan ug tawo nga imong gi-orderan.",
     "standardSwitch": "Kasagarang Menu",
-    "easyOnShort": "Sayon nga Menu: naka-on"
+    "easyOnShort": "Sayon nga Menu: naka-on",
+    "callShort": {
+      "open": "Natawag na",
+      "acknowledged": "Padulong na"
+    }
   },
   "food": {
     "start": "Asa magsugod?",

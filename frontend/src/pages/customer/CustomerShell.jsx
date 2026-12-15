@@ -271,7 +271,8 @@ function Visit({ session, base }) {
 
   return <div className="customer-shell" data-easy={easier}>
     <VisitHeader session={session} onCall={() => setPanel('crew')}
-      callLabel={t(activeCall ? 'flow.' + call.status : 'flow.staff')} />
+      callLabel={t(activeCall ? 'flow.' + call.status : 'flow.staff')}
+      callShort={activeCall ? t('flow.callShort.' + call.status) : null} />
     {call && !activeCall && <div className="crew-strip" role="status">{t('flow.' + call.status)}
       <Button variant="ghost" onClick={() => setCall(null)}>{t('help.close')}</Button>
     </div>}
