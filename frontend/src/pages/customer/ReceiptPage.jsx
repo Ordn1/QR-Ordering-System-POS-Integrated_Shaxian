@@ -1,5 +1,5 @@
 import { ChevronDown, Wallet } from 'lucide-react';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useState, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { choosePayment, fetchReceipt } from '../../api/orders';
@@ -13,24 +13,31 @@ import { shareLabel } from '../../lib/shareLabel';
 import { useSessionStore } from '../../store/sessionStore';
 import { toast } from '../../store/toastStore';
 
-function TicketShare({ share, ticket, session, onUpdate }) {
+function TicketShare({ share, ticket, session, onUpdate, returned, refresh }) {
   const { t, i18n } = useTranslation();
   const [busy, setBusy] = useState(false);
+  const [checked, setChecked] = useState(0);
+  const [transferred, setTransferred] = useState(false);
   const qr = share.method === 'merchant_qr';
   const verifying = share.status === 'pending_verification';
   const paid = share.status === 'paid';
   const pendingId = share.discount_status === 'pending';
+  const uncertain = qr && returned > checked && !pendingId;
+  const selected = qr ? 'merchant_qr' : share.counter_choice === 'card' ? 'card' : 'cashier';
   const editable = (share.is_me || share.managed_by_me) && !verifying && !paid
     && !['voided', 'abandoned'].includes(ticket.status);
   const lines = ticket.lines.filter((line) => ticket.shares.length === 1 || line.device_id === share.device_id);
 
   async function save(method, reference, suffix = false) {
+    if (busy) return;
     setBusy(true);
     try {
       onUpdate(await choosePayment(session.session_id, ticket.txn_id, share.payment_id,
-        { method, reference, reference_is_suffix: suffix }, i18n.language));
-    } catch (error) {
-      toast.error(error.message);
+        { method: method === 'card' ? 'cashier' : method, reference, reference_is_suffix: suffix,
+          counter_choice: method === 'card' ? 'card' : method === 'cashier' ? 'cash' : null }, i18n.language));
+    } catch {
+      toast.error(t('flow.verify'));
+      refresh();
     } finally {
       setBusy(false);
     }
@@ -45,10 +52,17 @@ function TicketShare({ share, ticket, session, onUpdate }) {
           label={t(verifying ? 'ticket.pendingVerification' : 'status.pay_' + share.status)} />}
       </div>
       <div className="stack-2">
-        {editable && <PaymentMethodPicker method={qr ? 'merchant_qr' : 'cashier'} disabled={busy}
-          onChange={(method) => { if (method !== share.method) save(method); }} />}
-        {editable && qr && !pendingId ? (
-          <MerchantQrPayment amount={share.amount} busy={busy} rejected={share.status === 'failed'}
+        {verifying && <p role="status">{t('ticket.waiting')}</p>}
+        {editable && uncertain && <div className="stack-2" role="alert">
+          <p>{t('flow.transfer')}</p>
+          <Button onClick={() => { setTransferred(true); setChecked(returned); }}>{t('flow.started')}</Button>
+          <Button variant="secondary" onClick={() => { setTransferred(false); setChecked(returned); }}>{t('flow.notStarted')}</Button>
+        </div>}
+        {editable && !uncertain && !transferred && share.status !== 'failed' &&
+          <PaymentMethodPicker method={selected} disabled={busy}
+            onChange={method => { if (method !== selected) save(method); }} />}
+        {editable && qr && !pendingId && !uncertain ? (
+          <MerchantQrPayment verifyOnly={transferred} amount={share.amount} busy={busy} rejected={share.status === 'failed'}
             onSubmit={(reference, suffix) => save('merchant_qr', reference, suffix)} />
         ) : (
           <>
@@ -56,7 +70,7 @@ function TicketShare({ share, ticket, session, onUpdate }) {
               <span>{t(paid ? 'status.pay_paid' : 'ticket.exactAmount')}</span>
               <strong className="numeric">{peso(share.amount)}</strong>
             </div>
-            {editable && <p>{t(pendingId ? 'ticket.id' : 'ticket.counter')}</p>}
+            {editable && !uncertain && <p>{t(pendingId ? 'ticket.id' : 'ticket.counter')}</p>}
           </>
         )}
         {lines.length > 0 && (
@@ -89,14 +103,29 @@ export default function ReceiptPage() {
   const validTicket = /^[1-9][0-9]*$/.test(txnId);
   const sessionId = session.session_id;
   const language = i18n.language;
+  const [checking, setChecking] = useState(false);
+  const [returned, setReturned] = useState(0);
+  const version = useRef(0);
   const load = useCallback(() => {
+    const request = ++version.current;
     if (!validTicket) return;
     return fetchReceipt(sessionId, txnId, language).then(
-      (current) => { setTicket(current); setError(null); },
-      (failure) => setError(failure),
+      current => { if (version.current === request) { setChecking(false); setTicket(current); setError(null); } },
+      failure => { if (version.current === request) setError(failure); },
     );
   }, [sessionId, txnId, language, validTicket, setTicket, setError]);
-  useEffect(() => { load(); }, [load]);
+  useEffect(() => {
+    load();
+    const onReturn = () => {
+      if (!document.hidden) {
+        setChecking(true);
+        setReturned(n => n+1);
+        load();
+      }
+    };
+    document.addEventListener('visibilitychange', onReturn);
+    return () => document.removeEventListener('visibilitychange', onReturn);
+  }, [load]);
   useWebSocket(`/ws/orders/${session.session_id}?device=${session.device_token}`, load);
   const statusKey = ticket && (
     ticket.status !== 'pending' || ticket.payment_status === 'paid'
@@ -130,7 +159,10 @@ export default function ReceiptPage() {
             {ticket.status === 'ready' && <p className="receipt-note">{t('progress.detail.ready')}</p>}
           </div>
         </section>
-        {ticket.shares.map((share) => <TicketShare key={share.payment_id} share={share} ticket={ticket} session={session} onUpdate={setTicket} />)}
+        {checking && <p role="status">{t('flow.checking')}</p>}
+        <fieldset disabled={checking} className="ticket-shares">
+        {ticket.shares.map((share) => <TicketShare key={share.payment_id} share={share} ticket={ticket} session={session} returned={returned} refresh={load} onUpdate={next => { version.current++; setTicket(next); }} />)}
+        </fieldset>
         <div className="receipt-actions">
           <Link className="secondary-btn" to={`/t/${qrToken}/status`}>{t('status.title')}</Link>
         </div>

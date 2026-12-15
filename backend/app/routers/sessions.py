@@ -1,5 +1,6 @@
 from fastapi import APIRouter, Query, Response
 
+from app.core.exceptions import PermissionError
 from app.core.customer import CurrentDevice
 from app.core.deps import DbSession
 from app.models import Session, SessionDevice, Table
@@ -28,7 +29,7 @@ router = APIRouter(prefix="/api/v1/sessions", tags=["sessions"])
 async def to_read(
     db: DbSession, session: Session, device: SessionDevice, table: Table
 ) -> SessionRead:
-    triggers = await analytics_service.trigger_history(db, session.session_id)
+    triggers = await analytics_service.trigger_history(db, session.session_id, device.device_id)
     mine = await session_service.device_declaration(db, session.session_id, device.device_id)
     my_status = mine.declared_status if mine is not None else PriorityStatus.STANDARD
     standard_display = session_service.display_is_default(device)
@@ -36,7 +37,7 @@ async def to_read(
         CompanionRead(
             device_id=companion.device_id,
             display_name=companion.display_name,
-            declared_status=log.declared_status if log is not None else PriorityStatus.SENIOR,
+            declared_status=log.declared_status if log is not None else PriorityStatus.STANDARD,
             discount_status=session_service.discount_status([log] if log is not None else []),
             has_ordered=has_ordered,
         )
@@ -62,7 +63,10 @@ async def to_read(
         has_steady_taps=device.has_steady_taps,
         display_chosen=device.display_chosen_at is not None,
         companions=companions,
-        language_used=session.language_used,
+        language_used=device.language_used,
+        active_recipient=device.active_recipient,
+        food_hidden=device.food_hidden,
+        easier=device.easier,
         discount_eligible=bool(mine is not None and mine.discount_eligible),
         discount_status=session_service.discount_status([mine] if mine is not None else []),
         trigger_count=triggers[0],
@@ -104,8 +108,13 @@ async def read_session(session_id: int, db: DbSession, device: CurrentDevice) ->
 async def declare(
     session_id: int, payload: DeclarationWrite, db: DbSession, device: CurrentDevice
 ) -> SessionRead:
+    participant = device
+    if payload.for_device_id is not None:
+        participant = await db.get(SessionDevice, payload.for_device_id)
+        if not participant or participant.managed_by_device_id != device.device_id:
+            raise PermissionError("Select a person you manage on this phone.")
     session = await session_service.declare_priority(
-        db, session_id, device, payload.declared_priority_status
+        db, session_id, participant, payload.declared_priority_status
     )
     table = await db.get(Table, session.table_id)
     read_model = await to_read(db, session, device, table)
@@ -117,8 +126,14 @@ async def declare(
 async def preferences(
     session_id: int, payload: PreferencesWrite, db: DbSession, device: CurrentDevice
 ) -> SessionRead:
+    if "active_recipient" in payload.model_fields_set:
+        if payload.active_recipient is not None and payload.active_recipient not in (
+            await session_service.companion_ids(db, session_id, device.device_id)
+        ):
+            raise PermissionError("Select a person you manage on this phone.")
+        device.active_recipient = payload.active_recipient
     changes = payload.model_dump(
-        include={"menu_size", "is_high_contrast", "has_steady_taps"}, exclude_none=True
+        include={"easier", "menu_size", "is_high_contrast", "has_steady_taps"}, exclude_none=True
     )
     session = await session_service.set_preferences(
         db,
@@ -184,11 +199,12 @@ async def sync_device_cart(
     db: DbSession,
     device: CurrentDevice,
 ) -> TableCartRead:
-    await session_service.write_payer_carts(
+    await session_service.save_draft(
         db,
         session_id,
         device,
         [(line.item_id, line.quantity, line.for_device_id) for line in payload.items],
+        payload.draft_version,
     )
     await events.publish_cart_changed(session_id)
     return await session_service.get_table_cart(
@@ -205,7 +221,7 @@ async def ask_for_help(
 ) -> AssistanceRead:
     """Ask for a crew member to come to the table. Asking again while waiting changes nothing."""
     request, created = await assistance_service.request_help(
-        db, session_id, device, payload.reason
+        db, session_id, device, payload.reason, payload.txn_id
     )
     response.status_code = 201 if created else 200
     if created:
@@ -225,7 +241,7 @@ async def add_companion(
 ) -> SessionRead:
     """Add a senior or PWD diner who has no phone, so their items carry their discount."""
     session = await session_service.add_companion(
-        db, session_id, device, payload.display_name, payload.declared_status
+        db, session_id, device, payload.display_name
     )
     table = await db.get(Table, session.table_id)
     read_model = await to_read(db, session, device, table)
@@ -244,3 +260,10 @@ async def remove_companion(
     await events.publish_session_changed(session_id)
     await events.publish_cart_changed(session_id)
     return read_model
+
+
+@router.delete("/{session_id}/assistance/{request_id}", response_model=AssistanceRead)
+async def close_call(session_id: int, request_id: int, db: DbSession, device: CurrentDevice):
+    request = await assistance_service.close_request(db, request_id, device)
+    await events.publish_assistance_changed(request.session_id)
+    return assistance_service.to_read(request)

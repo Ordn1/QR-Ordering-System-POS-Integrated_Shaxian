@@ -1,23 +1,19 @@
-import { Accessibility, ChevronDown } from 'lucide-react';
-import { AnimatePresence, motion } from 'motion/react';
-import { lazy, useEffect, useRef, useState } from 'react';
+import { ChevronDown } from 'lucide-react';
+import { lazy, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useOutletContext } from 'react-router-dom';
 
-import { listCategories, listItems } from '../../api/menu';
+import CategoryIcon from '../../components/customer/CategoryIcon';
+import FoodHelp from '../../components/customer/FoodHelp';
 import ItemDetailSheet from '../../components/customer/ItemDetailSheet';
 import MenuItemCard from '../../components/customer/MenuItemCard';
+import PopularPicks from '../../components/customer/PopularPicks';
 import ShowcaseBoundary from '../../components/customer/ShowcaseBoundary';
 import Button from '../../components/shared/Button';
 import Modal from '../../components/shared/Modal';
 import { useShowcase } from '../../hooks/useShowcase';
 import { flyToCart } from '../../lib/flyToCart';
-import { DURATION, EASE_OUT, MOVE, OFFSET } from '../../lib/motion';
-import { watchPinch } from '../../lib/pinch';
-import { useCartStore } from '../../store/cartStore';
-import { useSessionStore } from '../../store/sessionStore';
-import { toast } from '../../store/toastStore';
-import { MENU_SIZES, useUiStore } from '../../store/uiStore';
+import { useUiStore } from '../../store/uiStore';
 
 const MenuShowcase = lazy(() => import('../../components/customer/MenuShowcase'));
 
@@ -28,150 +24,52 @@ const DESCRIPTION_BY_LANGUAGE = {
   bis: 'description_bis',
 };
 
-const GRID_SWAP = {
-  enter: ({ dir, offset }) => ({ opacity: dir === 0 ? 1 : 0, x: dir * offset }),
-  center: { opacity: 1, x: 0, transition: MOVE },
-  exit: ({ dir, offset }) => ({
-    opacity: 0,
-    x: -dir * offset,
-    transition: { duration: DURATION.enter, ease: EASE_OUT },
-  }),
-};
-
 export default function CustomerMenuPage() {
   const { t, i18n } = useTranslation();
-  const {
-    recordDwell,
-    recordBack,
-    activeCategory,
-    setActiveCategory,
-    trackControl,
-    completed,
-    openDeclaration,
-  } = useOutletContext();
-  const [categories, setCategories] = useState([]);
-  const [items, setItems] = useState([]);
-  const [viewing, setViewing] = useState(null);
+  const { catalog: { categories, items }, popular, activeCategory: selection, setActiveCategory,
+    assist, toggleLayout, viewing, closeDish, openDish, failures, reload, addItem, callStaff, loading } = useOutletContext();
+  const activeCategory = selection ?? categories[0]?.cat_id;
   const [picking, setPicking] = useState(false);
-  const add = useCartStore((state) => state.add);
-  const orderingFor = useCartStore((state) => state.orderingFor);
-  const setOrderingFor = useCartStore((state) => state.setOrderingFor);
-  const session = useSessionStore((state) => state.session);
-  const menuSize = useUiStore((state) => state.display.menuSize);
-  const setDisplay = useSessionStore((state) => state.setDisplay);
+  function select(id) {
+    if (activeCategory !== id) assist.action('category', id, activeCategory);
+    setActiveCategory(id);
+    setPicking(false);
+  }
+  const { easier, menuSize } = useUiStore((state) => state.display);
   const showcase = useShowcase();
   const tabsRef = useRef(null);
-  const stageRef = useRef(null);
-  const [shownCategory, setShownCategory] = useState(activeCategory);
-  const [direction, setDirection] = useState(0);
-
-  if (activeCategory !== shownCategory) {
-    const from = categories.findIndex((category) => category.cat_id === shownCategory);
-    const to = categories.findIndex((category) => category.cat_id === activeCategory);
-    setDirection(from < 0 || to < 0 ? 0 : Math.sign(to - from));
-    setShownCategory(activeCategory);
-  }
-
-  useEffect(() => {
-    function resize(step) {
-      const current = MENU_SIZES.indexOf(useUiStore.getState().display.menuSize);
-      const next = MENU_SIZES[current + step];
-      if (!next) {
-        return;
-      }
-      setDisplay({ menuSize: next }, 'pinch')
-        .then(() => toast.info(t('display.sizeNow', { size: t(`display.sizes.${next}`) })))
-        .catch((error) => toast.error(error.message));
-    }
-    return watchPinch(stageRef.current, { onIn: () => resize(1), onOut: () => resize(-1) });
-  }, [setDisplay, t]);
-
-  useEffect(() => {
-    let cancelled = false;
-
-    Promise.all([listCategories(), listItems()])
-      .then(([nextCategories, nextItems]) => {
-        if (cancelled) {
-          return;
-        }
-        const visible = nextCategories.filter((category) => category.is_active);
-        setCategories(visible);
-        setItems(nextItems);
-        setActiveCategory(visible[0]?.cat_id ?? null);
-      })
-      .catch((error) => toast.error(error.message));
-
-    return () => {
-      cancelled = true;
-    };
-  }, [setActiveCategory]);
-
-  useEffect(() => {
-    const strip = tabsRef.current;
-    const tab = strip?.querySelector('[aria-selected="true"]');
-    if (!tab) {
-      return;
-    }
-    const left = tab.offsetLeft - strip.offsetLeft;
-    if (left < strip.scrollLeft || left + tab.offsetWidth > strip.scrollLeft + strip.clientWidth) {
-      strip.scrollTo({ left, behavior: 'smooth' });
-    }
-  }, [activeCategory]);
-
   const nameKey = NAME_BY_LANGUAGE[i18n.language] ?? 'name_en';
   const descriptionKey = DESCRIPTION_BY_LANGUAGE[i18n.language] ?? 'description_en';
   const shown = items.filter((item) => item.cat_id === activeCategory);
-  const swap = { dir: direction, offset: menuSize === 'large' ? 0 : OFFSET.swap };
 
   function onAdd(item, qty = 1, photo = null) {
-    completed?.('add');
+    if (!addItem(item, qty)) return false;
     flyToCart(photo);
-    add(
-      {
-        item_id: item.item_id,
-        name: item[nameKey],
-        price: item.price,
-        image_filename: item.image_filename,
-      },
-      qty,
-    );
-    toast.success(`${item[nameKey]} · ${t('menu.addToCart')}`);
+    return true;
   }
 
+  if (failures) return <main className="customer-page" role="alert">
+    <p>{t('flow.menuError')}</p>{failures > 2 && <p>{t('flow.offline')}</p>}
+    <Button onClick={reload}>{t('entry.retry')}</Button>
+  </main>;
+  if (loading) return <main className="customer-page" aria-busy="true">{t('flow.menuLoading')}</main>;
   return (
-    <main className="customer-page">
-      <div className="customer-page-head">
-        <h1>{t('menu.title')}</h1>
-        <Button variant="secondary" icon={Accessibility} onClick={openDeclaration}>
-          {t('priority.open')}
-        </Button>
-      </div>
+    <main className="customer-page browse-menu">
+      <h1 className="visually-hidden">{t('menu.title')}</h1>
+      {/* Offered by the assistance coordinator only after the hesitation signals are met. */}
+      {assist.food ? (
+        <FoodHelp key={assist.food.offer_id} assist={assist} popular={popular}
+          catalog={{ items, categories }} onAdd={onAdd} onOpen={openDish} />
+      ) : null}
 
-      {session?.companions?.length ? (
-        <div className="ordering-for" role="group" aria-label={t('people.orderingFor')}>
-          <span className="ordering-for-label">{t('people.orderingFor')}</span>
-          <div className="ordering-for-options">
-            {[{ device_id: null, display_name: t('people.me') }, ...session.companions].map((person) => (
-              <button
-                key={person.device_id ?? 'me'}
-                type="button"
-                className="ordering-for-option"
-                aria-pressed={orderingFor === person.device_id}
-                onClick={() => setOrderingFor(person.device_id)}
-              >
-                {person.display_name}
-                {person.declared_status ? (
-                  <span className="ordering-for-status">{t(`people.status.${person.declared_status}`)}</span>
-                ) : null}
-              </button>
-            ))}
-          </div>
-        </div>
+      {/* Easier Mode drops the permanent carousel. Help me choose still lists the most ordered. */}
+      {!easier && menuSize !== 'large' ? (
+        <PopularPicks popular={popular} items={items} categories={categories} onAdd={onAdd} onOpen={openDish} />
       ) : null}
 
       <button
         type="button"
-        className="menu-category-picker"
+        className="menu-category-picker" data-action="categories"
         aria-haspopup="dialog"
         onClick={() => setPicking(true)}
       >
@@ -184,58 +82,46 @@ export default function CustomerMenuPage() {
         <ChevronDown size={22} strokeWidth={1.75} aria-hidden="true" />
       </button>
 
-      <motion.div className="menu-category-tabs" role="tablist" ref={tabsRef} layoutScroll>
+      <div className="menu-category-tabs" role="tablist" aria-label={t('menu.category')} data-action="categories" ref={tabsRef}>
         {categories.map((category) => {
           const selected = category.cat_id === activeCategory;
           return (
             <button
               key={category.cat_id}
+              tabIndex={selected ? 0 : -1}
+              onKeyDown={e => {
+                if (!['ArrowLeft', 'ArrowRight'].includes(e.key)) return;
+                const next = (categories.indexOf(category) + (e.key === 'ArrowLeft' ? -1 : 1) + categories.length) % categories.length;
+                select(categories[next].cat_id);
+                tabsRef.current.children[next]?.focus();
+              }}
               type="button"
               role="tab"
               className="menu-category-tab"
               aria-selected={selected}
-              onClick={() => setActiveCategory(category.cat_id)}
+              onClick={() => select(category.cat_id)}
             >
-              {selected ? (
-                <motion.span
-                  className="menu-category-tab-bar"
-                  layoutId="menu-tab-bar"
-                  transition={MOVE}
-                  aria-hidden="true"
-                />
-              ) : null}
+              <CategoryIcon name={category.name_en} size={16} className="menu-category-icon" />
               {category[nameKey]}
             </button>
           );
         })}
-      </motion.div>
+      </div>
 
-      <div className="menu-grid-stage" ref={stageRef}>
-        <AnimatePresence mode="popLayout" initial={false} custom={swap}>
-          <motion.div
-            key={activeCategory ?? 'none'}
-            className="menu-grid"
-            custom={swap}
-            variants={GRID_SWAP}
-            initial="enter"
-            animate="center"
-            exit="exit"
-          >
-            {shown.map((item, index) => (
+      <div className="menu-grid-stage">
+        <div className="menu-grid">
+            {shown.map((item) => (
               <MenuItemCard
                 key={item.item_id}
                 item={item}
-                trackAdd={index === 0 ? trackControl : undefined}
                 name={item[nameKey]}
                 description={item[descriptionKey] ?? item.description_en}
                 onAdd={onAdd}
-                recordDwell={recordDwell}
-                onOpen={setViewing}
+                onOpen={openDish}
               />
             ))}
-            {shown.length === 0 ? <p className="customer-empty">{t('menu.empty')}</p> : null}
-          </motion.div>
-        </AnimatePresence>
+            {shown.length === 0 ? <p className="customer-empty">{t(categories.length ? 'flow.categoryGone' : 'menu.empty')}</p> : null}
+        </div>
       </div>
 
       {picking ? (
@@ -248,7 +134,7 @@ export default function CustomerMenuPage() {
                 className="category-sheet-option"
                 aria-current={category.cat_id === activeCategory}
                 onClick={() => {
-                  setActiveCategory(category.cat_id);
+                  select(category.cat_id);
                   setPicking(false);
                 }}
               >
@@ -270,24 +156,21 @@ export default function CustomerMenuPage() {
         </ShowcaseBoundary>
       ) : null}
 
-      <AnimatePresence>
-        {viewing ? (
-          <ItemDetailSheet
-            key={viewing.item_id}
-            item={viewing}
-            name={viewing[nameKey]}
-            description={viewing[descriptionKey] ?? viewing.description_en}
-            onAdd={(item, qty, photo) => {
-              onAdd(item, qty, photo);
-              setViewing(null);
-            }}
-            onClose={() => {
-              setViewing(null);
-              recordBack?.();
-            }}
-          />
-        ) : null}
-      </AnimatePresence>
+      {viewing ? (
+        <ItemDetailSheet
+          key={viewing.item_id}
+          item={viewing} callStaff={callStaff} assist={assist} toggleLayout={toggleLayout}
+          name={viewing[nameKey]}
+          description={viewing[descriptionKey] ?? viewing.description_en}
+          onAdd={(item, qty, photo) => {
+            if (onAdd(item, qty, photo)) closeDish();
+          }}
+          onClose={() => {
+            closeDish();
+            assist.action('back', viewing.item_id);
+          }}
+        />
+      ) : null}
 
     </main>
   );

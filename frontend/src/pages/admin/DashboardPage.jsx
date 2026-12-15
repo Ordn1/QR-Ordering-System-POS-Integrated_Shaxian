@@ -14,13 +14,13 @@ import { peso } from '../../lib/format';
 import { toast } from '../../store/toastStore';
 
 const percent = (value) => `${Math.round(value * 100)}%`;
-const SEGMENTS = ['all', 'standard', 'priority', 'group'];
+const SOURCES = ['all', 'live', 'demo'];
 
 export default function DashboardPage() {
   const { t } = useTranslation();
   const [summary, setSummary] = useState(null);
   const [mining, setMining] = useState(false);
-  const [ruleSegment, setRuleSegment] = useState('all');
+  const [source, setSource] = useState('all');
 
   useEffect(() => {
     fetchSummary()
@@ -32,7 +32,7 @@ export default function DashboardPage() {
     setMining(true);
     try {
       const run = await runApriori();
-      const rules = run.segments.reduce((total, segment) => total + segment.rules, 0);
+      const rules = run.batches.reduce((total, segment) => total + segment.rules, 0);
       toast.success(t('admin.aprioriDone', { rules, support: run.min_support }));
       setSummary(await fetchSummary());
     } catch (error) {
@@ -59,9 +59,9 @@ export default function DashboardPage() {
   const offerAcceptance = offersShown ? offersAccepted / offersShown : 0;
   const rules = summary.apriori_rules ?? [];
   const filteredRules =
-    ruleSegment === 'all'
+    source === 'all'
       ? rules
-      : rules.filter((rule) => rule.session_type === ruleSegment);
+      : rules.filter((rule) => rule.is_test === (source === 'demo'));
 
   return (
     <main className="content-area">
@@ -126,6 +126,9 @@ export default function DashboardPage() {
           <dl className="dashboard-facts">
             <dt>{t('admin.factShown')}</dt>
             <dd className="numeric">{funnel.shown}</dd>
+            <dt>Source</dt><dd>{funnel.is_test ? 'Simulated' : 'Live'}</dd>
+            <dt>Requests</dt><dd>{funnel.requested}</dd>
+            <dt>Opened</dt><dd className="numeric">{funnel.opened}</dd>
             <dt>{t('admin.factAccepted')}</dt>
             <dd className="numeric">{funnel.accepted}</dd>
             <dt>{t('admin.factDismissed')}</dt>
@@ -187,11 +190,11 @@ export default function DashboardPage() {
           title={`Apriori Association Rules (${filteredRules.length})`}
           actions={
             <div className="table-row-actions">
-              {SEGMENTS.map((segment) => (
+              {SOURCES.map((segment) => (
                 <Button
                   key={segment}
-                  variant={ruleSegment === segment ? 'primary' : 'secondary'}
-                  onClick={() => setRuleSegment(segment)}
+                  variant={source === segment ? 'primary' : 'secondary'}
+                  onClick={() => setSource(segment)}
                 >
                   {segment.charAt(0).toUpperCase() + segment.slice(1)}
                 </Button>
@@ -204,7 +207,7 @@ export default function DashboardPage() {
               <thead>
                 <tr>
                   <th>Rule ID</th>
-                  <th>Segment</th>
+                  <th>Data / baskets</th>
                   <th>If In Basket (Antecedents)</th>
                   <th>Suggested Item (Consequent)</th>
                   <th>Support</th>
@@ -216,7 +219,7 @@ export default function DashboardPage() {
                 {filteredRules.map((rule) => (
                   <tr key={rule.rule_id}>
                     <td className="numeric">{rule.rule_id}</td>
-                    <td>{rule.session_type}</td>
+                    <td>{rule.is_test ? 'Simulated' : 'Live'} · {rule.basket_count}</td>
                     <td>{rule.antecedents.join(' + ')}</td>
                     <td>{rule.consequents.join(', ')}</td>
                     <td className="numeric">{(rule.support * 100).toFixed(1)}%</td>
@@ -226,7 +229,7 @@ export default function DashboardPage() {
                 ))}
                 {filteredRules.length === 0 ? (
                   <tr>
-                    <td colSpan={7}>No association rules found for this segment.</td>
+                    <td colSpan={7}>No association rules found for this data source.</td>
                   </tr>
                 ) : null}
               </tbody>

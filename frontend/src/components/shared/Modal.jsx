@@ -113,7 +113,7 @@ export default function Modal({
       className={sheet ? 'modal-backdrop modal-backdrop-sheet' : 'modal-backdrop'}
       {...(sheet ? FADE : {})}
       onMouseDown={(event) => {
-        if (!destructive && event.target === event.currentTarget) {
+        if (!steadyTaps && !destructive && event.target === event.currentTarget) {
           onClose();
         }
       }}

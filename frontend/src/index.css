@@ -17,3 +17,6 @@
 @import './styles/screens/customer.css';
 @import './styles/screens/dashboard.css';
 @import './styles/screens/queue.css';
+
+@import './styles/screens/visit.css';
+@import './styles/screens/menu.css';

@@ -1,4 +1,4 @@
-import { Box, Image as ImageIcon, Volume2 } from 'lucide-react';
+import { Box, Image as ImageIcon } from 'lucide-react';
 import { motion } from 'motion/react';
 import { lazy, useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -11,7 +11,7 @@ import { DURATION, MOVE } from '../../lib/motion';
 import { companionName } from '../../lib/shareLabel';
 import { useCartStore } from '../../store/cartStore';
 import { useSessionStore } from '../../store/sessionStore';
-import { onVoicesChanged, speak, stopSpeaking, voiceFor } from '../../lib/speech';
+import { spice } from '../../lib/assistance';
 import Badge from '../shared/Badge';
 import Button from '../shared/Button';
 import Modal from '../shared/Modal';
@@ -21,12 +21,12 @@ import ShowcaseBoundary from './ShowcaseBoundary';
 
 const DishStage = lazy(() => import('./DishStage'));
 
-export default function ItemDetailSheet({ item, name, description, onAdd, onClose }) {
-  const { t, i18n } = useTranslation();
-  const [, setVoicesLoaded] = useState(0);
+export default function ItemDetailSheet({ item, name, description, onAdd, onClose, callStaff, assist, toggleLayout }) {
+  const { t } = useTranslation();
   const orderingFor = useCartStore((state) => state.orderingFor);
-  const forName = companionName(useSessionStore((state) => state.session), orderingFor);
-  const voice = voiceFor(i18n.language);
+  const session = useSessionStore(state => state.session);
+  const forName = companionName(session, orderingFor) || (session.group_mode || session.companions.length ?
+    session.display_name || t('people.me') : null);
   const [qty, setQty] = useState(1);
   const photo = useRef(null);
   const { src, onError: onPhotoError } = useMenuPhoto(item.image_filename);
@@ -36,24 +36,6 @@ export default function ItemDetailSheet({ item, name, description, onAdd, onClos
   const [ready, setReady] = useState(false);
   const [view, setView] = useState('solid');
   const markReady = useCallback(() => setReady(true), []);
-
-  useEffect(() => {
-    const unsubscribe = onVoicesChanged(() => setVoicesLoaded((count) => count + 1));
-    return () => {
-      unsubscribe();
-      stopSpeaking();
-    };
-  }, []);
-
-  function readAloud() {
-    const amount = Number(item.price);
-    const parts = [
-      name,
-      t('speech.price', { amount: Number.isInteger(amount) ? amount : amount.toFixed(2) }),
-      description,
-    ];
-    speak(parts.filter(Boolean).join('. '), voice);
-  }
 
   useEffect(() => {
     const timer = setTimeout(() => setSettled(true), DURATION.move * 1000);
@@ -74,7 +56,7 @@ export default function ItemDetailSheet({ item, name, description, onAdd, onClos
               itemLabel={name}
             />
             <Button
-              variant="add-to-cart"
+              data-action="add" data-dish={item.item_id} variant="add-to-cart"
               onClick={() => onAdd(item, qty, photo.current)}
             >
               {t('menu.addToCart')} · {peso(totalPrice)}
@@ -85,6 +67,7 @@ export default function ItemDetailSheet({ item, name, description, onAdd, onClos
         )
       }
     >
+      {assist.prompt}
       <motion.div
         className={`item-detail-media${showcase && ready && view === 'solid' ? ' live' : ''}`}
         layoutId={`photo-${item.item_id}`}
@@ -132,24 +115,15 @@ export default function ItemDetailSheet({ item, name, description, onAdd, onClos
 
       {forName ? <p className="item-detail-for">{t('people.addingFor', { name: forName })}</p> : null}
 
-      {voice ? (
-        <Button variant="secondary" icon={Volume2} onClick={readAloud}>
-          {t('speech.readAloud')}
-        </Button>
-      ) : null}
-
-      <dl className="detail-list item-detail-facts">
-        {item.calories !== null ? (
-          <>
-            <dt className="eyebrow">{t('menu.caloriesLabel')}</dt>
-            <dd className="numeric">{t('menu.calories', { count: item.calories })}</dd>
-          </>
-        ) : null}
-        <dt className="eyebrow">{t('menu.allergensLabel')}</dt>
-        <dd>{item.allergens ?? t('menu.noneListed')}</dd>
-        <dt className="eyebrow">{t('menu.dietaryLabel')}</dt>
-        <dd>{item.dietary_flags ?? t('menu.noneListed')}</dd>
-      </dl>
+      <p>{t('food.spice')} · {t(`food.${spice(item)}`)}</p>
+      {!description && <p>{t('food.unknown')}</p>}
+      <details className="dish-help" onToggle={e => { if (e.currentTarget.open) assist.action('help'); }}>
+        <summary>{t('nav.help')}</summary>
+        <p>{t('flow.dish')}</p>
+        <Button variant="secondary" onClick={toggleLayout}>{t(session.easier ? 'flow.standardBack' : 'flow.easy')}</Button>
+        <Button variant="secondary" onClick={callStaff}>{t('flow.ask')}</Button>
+      </details>
+      <Button variant="secondary" data-action="back" onClick={onClose}>{t('flow.back')}</Button>
     </Modal>
   );
 }

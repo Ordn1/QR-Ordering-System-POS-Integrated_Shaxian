@@ -1,84 +1,52 @@
-from sqlalchemy import literal, select
-from sqlalchemy.dialects.postgresql import JSONB
-from sqlalchemy.ext.asyncio import AsyncSession
+"""Cheap lookups only. A returned item must belong to a currently sellable category."""
 
-from app.models import AprioriRule, MenuItem
-from app.models.enums import SessionType
+from sqlalchemy import func, select
 
-TOP_N = 3
-USEFUL_LIFT = 1.0
+from app.config import settings
+from app.models import AprioriRule, AuditLog, Category, MenuItem, Session, Transaction, TransactionItem
+from app.models.enums import TxnStatus
+from app.services.apriori import MIN_LIFT, MIN_SUPPORT
 
 
-async def recommend(
-    db: AsyncSession, segment: SessionType, cart: list[str], language: str
-) -> list[dict]:
-    """Return the top rules for this cart, scoped strictly to the session's segment."""
-    rules = await matching_rules(db, segment, cart)
-
-    suggested: list[str] = []
+def pairings(rules, cart, available, excluded):
+    found = []
     for rule in rules:
-        for item_id in rule.consequents:
-            if item_id not in cart and item_id not in suggested:
-                suggested.append(item_id)
-        if len(suggested) >= TOP_N:
-            break
-
-    if not suggested:
-        return []
-
-    items = {
-        item.item_id: item
-        for item in await db.scalars(
-            select(MenuItem).where(
-                MenuItem.item_id.in_(suggested[:TOP_N]),
-                MenuItem.is_available.is_(True),
-            )
-        )
-    }
-
-    # reversed() so the best rule wins the key, matching the lift-desc ordering
-    metrics_by_item = {
-        item_id: rule
-        for rule in reversed(rules)
-        for item_id in rule.consequents
-    }
-
-    return [
-        {
-            "item_id": item.item_id,
-            "name": {"en": item.name_en, "fil": item.name_fil, "bis": item.name_bis}[language],
-            "price": item.price,
-            "image_filename": item.image_filename,
-            "lift": metrics_by_item[item.item_id].lift,
-            "confidence": metrics_by_item[item.item_id].confidence,
-        }
-        for item_id in suggested[:TOP_N]
-        if (item := items.get(item_id)) is not None
-    ]
+        if not rule.antecedents or not set(rule.antecedents) <= cart or len(rule.consequents) != 1:
+            continue
+        item = rule.consequents[0]
+        if item in available and item not in excluded and item not in cart and item not in found:
+            found.append(item)
+            if len(found) == 3:
+                break
+    return found
 
 
-async def matching_rules(
-    db: AsyncSession, segment: SessionType, cart: list[str]
-) -> list[AprioriRule]:
-    """Rules whose antecedent is satisfied by the cart, best lift first.
-
-    An empty cart has no antecedent to match, so it falls back to the segment's
-    strongest consequents — the moment paralysis is most likely, per Algorithms.md §3.6.
-    """
-    statement = (
-        select(AprioriRule)
-        .where(AprioriRule.session_type == segment, AprioriRule.lift > USEFUL_LIFT)
-        .order_by(
-            AprioriRule.lift.desc(),
-            AprioriRule.confidence.desc(),
-            AprioriRule.support.desc(),
-            AprioriRule.rule_id,
-        )
-    )
-
+async def recommend(db, cart, excluded):
+    demo = settings.DEMO_RECOMMENDATIONS
+    rows = await db.execute(select(MenuItem.item_id, MenuItem.name_en, MenuItem.is_available,
+                                  Category.is_active).join(Category).where(~Category.is_archived))
+    catalog = rows.all()
+    available = {i for i, _, stock, active in catalog if stock and active}
     if cart:
-        statement = statement.where(
-            AprioriRule.antecedents.op("<@")(literal(cart, JSONB))
-        )
-
-    return list(await db.scalars(statement.limit(20)))
+        if not cart <= available:
+            return []
+        rules = await db.scalars(select(AprioriRule).where(
+            AprioriRule.is_test == demo, AprioriRule.basket_count > 0,
+            AprioriRule.lift >= MIN_LIFT, AprioriRule.support >= MIN_SUPPORT
+        ).order_by(AprioriRule.lift.desc(), AprioriRule.confidence.desc(),
+                   AprioriRule.support.desc(), AprioriRule.rule_id))
+        return pairings(rules, cart, available, excluded)
+    if demo:
+        # Serve the exact seed and count used by the last demo batch.
+        report = await db.scalar(select(AuditLog.after_state).where(
+            AuditLog.action == "apriori_batch_run",
+            AuditLog.after_state["is_test"].as_boolean().is_(True)
+        ).order_by(AuditLog.audit_id.desc()).limit(1))
+        return [i for i in (report or {}).get("ranking", []) if i in available][:3]
+    frequency = func.count(func.distinct(Transaction.txn_id))
+    return list(await db.scalars(select(TransactionItem.item_id).join(Transaction)
+        .join(Session, Session.session_id == Transaction.session_id)
+        .where(Transaction.status == TxnStatus.COMPLETED, ~Session.is_test,
+               TransactionItem.item_id.in_(available))
+        .group_by(TransactionItem.item_id)
+        .order_by(frequency.desc(), TransactionItem.item_id).limit(3)))

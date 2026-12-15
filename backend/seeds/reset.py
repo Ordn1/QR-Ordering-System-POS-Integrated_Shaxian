@@ -4,8 +4,7 @@
     python -m seeds.reset --new-qr   issue new QR tokens, then reprint the table markers
 
 Rebuilds the schema from empty, so every test order, session, kitchen queue, payment,
-analytics event and audit entry is cleared. Then reseeds the menu, tables, staff and
-order history, and mines the standard, priority and group Apriori rules from it.
+analytics event and audit entry is cleared. Then reseeds the menu, tables, staff and table codes.
 
 Stop the backend first. It keeps carts in memory that would outlive the reset.
 """
@@ -21,7 +20,6 @@ from sqlalchemy import select, text
 
 from app.database import SessionFactory, engine
 from app.models import Table
-from seeds.history import require_known_dishes
 from seeds.run import populate
 from seeds.tables import TABLE_COUNT
 
@@ -73,7 +71,6 @@ def main() -> None:
     )
     args = parser.parse_args()
 
-    require_known_dishes()
 
     busy = asyncio.run(other_connections())
     if busy and not args.force:

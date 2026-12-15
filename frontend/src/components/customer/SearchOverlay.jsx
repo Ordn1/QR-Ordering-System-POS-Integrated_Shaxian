@@ -1,4 +1,6 @@
-import { Search, X } from 'lucide-react';
+import Modal from '../shared/Modal';
+import Button from '../shared/Button';
+import { rules } from '../../lib/guidance';
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
@@ -8,7 +10,7 @@ import DishPlaceholder from '../shared/DishPlaceholder';
 
 const NAME_BY_LANGUAGE = { en: 'name_en', fil: 'name_fil', bis: 'name_bis' };
 
-export default function SearchOverlay({ items, language, onSelect, onClose }) {
+export default function SearchOverlay({ items, language, onSelect, onAdd, onClose }) {
   const { t } = useTranslation();
   const [query, setQuery] = useState('');
   const inputRef = useRef(null);
@@ -17,14 +19,11 @@ export default function SearchOverlay({ items, language, onSelect, onClose }) {
     inputRef.current?.focus();
   }, []);
 
+  const [settled, setSettled] = useState('');
   useEffect(() => {
-    function onKey(e) {
-      if (e.key === 'Escape') onClose();
-    }
-    document.addEventListener('keydown', onKey);
-    return () => document.removeEventListener('keydown', onKey);
-  }, [onClose]);
-
+    const id = setTimeout(() => setSettled(query), rules['3.2C'].ms);
+    return () => clearTimeout(id);
+  }, [query]);
   const nameKey = NAME_BY_LANGUAGE[language] ?? 'name_en';
   const normalised = query.toLowerCase().trim();
   const results = normalised
@@ -38,11 +37,9 @@ export default function SearchOverlay({ items, language, onSelect, onClose }) {
     : [];
 
   return (
-    <div className="search-overlay" role="dialog" aria-modal="true" aria-label={t('search.title')}>
-      <div className="search-overlay-header">
-        <div className="search-overlay-input-wrap">
-          <Search size={18} strokeWidth={1.75} className="search-overlay-icon" aria-hidden="true" />
-          <input
+    <Modal sheet title={t('search.title')} onClose={onClose}
+      footer={<Button variant="secondary" onClick={onClose}>{t('search.close')}</Button>}>
+          <input aria-label={t('search.title')}
             ref={inputRef}
             type="text"
             className="search-overlay-input"
@@ -50,21 +47,15 @@ export default function SearchOverlay({ items, language, onSelect, onClose }) {
             value={query}
             onChange={(e) => setQuery(e.target.value)}
           />
-        </div>
-        <button type="button" className="search-overlay-close" onClick={onClose} aria-label={t('search.close')}>
-          <X size={20} strokeWidth={1.75} />
-        </button>
-      </div>
-
       <div className="search-overlay-results">
-        {normalised && results.length === 0 ? (
-          <p className="search-overlay-empty">{t('search.noResults')}</p>
+        {normalised && settled === query && results.length === 0 ? (
+          <p className="search-overlay-empty">{t('food.empty')}</p>
         ) : null}
         {results.map((item) => {
           const src = menuImageUrl(item.image_filename);
           return (
+            <div className="result-row" key={item.item_id}>
             <button
-              key={item.item_id}
               type="button"
               className="search-result-item"
               onClick={() => {
@@ -80,9 +71,13 @@ export default function SearchOverlay({ items, language, onSelect, onClose }) {
                 <span className="search-result-price numeric">{peso(item.price)}</span>
               </div>
             </button>
+            {item.is_available ?
+              <Button onClick={() => { if (onAdd(item)) onClose(); }}>{t('menu.add')}</Button>
+              : <span>{t('menu.soldOut')}</span>}
+            </div>
           );
         })}
       </div>
-    </div>
+    </Modal>
   );
 }

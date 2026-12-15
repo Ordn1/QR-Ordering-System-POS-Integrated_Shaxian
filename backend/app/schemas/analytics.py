@@ -34,8 +34,8 @@ class VerificationRow(BaseModel):
     declared_at: str
 
 
-class SegmentReportRead(BaseModel):
-    segment: str
+class BatchReportRead(BaseModel):
+    is_test: bool
     baskets: int
     itemsets: int
     rules: int
@@ -45,12 +45,13 @@ class AprioriRunRead(BaseModel):
     min_support: float
     min_lift: float
     generated_at: str
-    segments: list[SegmentReportRead]
+    batches: list[BatchReportRead]
 
 
 class AprioriRuleRow(BaseModel):
     rule_id: str
-    session_type: str
+    is_test: bool
+    basket_count: int
     antecedents: list[str]
     consequents: list[str]
     support: float
@@ -60,6 +61,9 @@ class AprioriRuleRow(BaseModel):
 
 
 class Funnel(BaseModel):
+    requested: int
+    opened: int
+    is_test: bool
     shown: int
     accepted: int
     dismissed: int

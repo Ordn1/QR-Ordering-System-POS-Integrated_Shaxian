@@ -3,11 +3,20 @@ import { create } from 'zustand';
 import { setDeviceToken } from '../api/client';
 import * as sessionApi from '../api/sessions';
 import i18n from '../lib/i18n';
-import { useCartStore } from './cartStore';
+import { cartPayload, useCartStore } from './cartStore';
 import { toast } from './toastStore';
 import { useUiStore } from './uiStore';
 
 const STORAGE_KEY = 'rb99.devices';
+
+let writing = 0;
+let preferences = Promise.resolve();
+function save(id, payload) {
+  writing++;
+  preferences = preferences.catch(() => {}).then(() => sessionApi.savePreferences(id, payload))
+    .finally(() => { writing--; });
+  return preferences;
+}
 
 let inflightPromise = null;
 let inflightKey = null;
@@ -43,6 +52,7 @@ function recall(qrToken) {
 
 function displayOf(session) {
   return {
+    easier: Boolean(session.easier),
     menuSize: session.menu_size ?? 'grid',
     highContrast: Boolean(session.is_high_contrast),
     steadyTaps: Boolean(session.has_steady_taps),
@@ -50,6 +60,7 @@ function displayOf(session) {
 }
 
 const DISPLAY_FIELDS = {
+  easier: 'easier',
   menuSize: 'menu_size',
   highContrast: 'is_high_contrast',
   steadyTaps: 'has_steady_taps',
@@ -71,7 +82,7 @@ export const useSessionStore = create((set, get) => ({
   openError: null,
   status: 'idle',
 
-  open: async (qrToken) => {
+  open: async (qrToken, resume = false) => {
     if (inflightPromise && inflightKey === qrToken) {
       return inflightPromise;
     }
@@ -84,14 +95,15 @@ export const useSessionStore = create((set, get) => ({
     set({ qrToken, session: null, status: 'opening', openError: null });
     inflightKey = qrToken;
     const request = sessionApi
-      .openSession(qrToken, tokenToUse)
+      .openSession(qrToken, tokenToUse, resume ? 'resume' : 'auto')
       .then(async (result) => {
         if (inflightPromise !== request) return result;
         remember(qrToken, result.device_token);
         setDeviceToken(result.device_token);
 
-        if (previous?.session_id !== result.session_id) {
-          const cart = await sessionApi.fetchTableCart(result.session_id, result.language_used);
+        if (result.session_id) {
+          const cart = await sessionApi.fetchTableCart(result.session_id, result.language_used)
+            .catch((error) => { error.restoring = true; throw error; });
           if (inflightPromise !== request) return result;
           const lines = cart.active_txn_id ? [] : cart.shares
             .filter((share) => share.is_me || share.managed_by_me)
@@ -100,7 +112,8 @@ export const useSessionStore = create((set, get) => ({
               price: line.unit_price,
               for_device_id: share.is_me ? null : share.device_id,
             })));
-          useCartStore.setState({ lines, orderingFor: null });
+          sessionApi.restoreDraft(result.session_id, cart, cartPayload(lines));
+          useCartStore.setState({ lines, orderingFor: result.active_recipient ?? null });
         }
 
         applySession(result, { animate: false });
@@ -129,12 +142,11 @@ export const useSessionStore = create((set, get) => ({
     }
     try {
       const next = await sessionApi.readSession(current.session_id);
-      if (get().session?.session_id !== current.session_id) return null;
+      if (get().session !== current || writing) return get().session;
       if (current.is_host && next.device_count > current.device_count) {
         toast.info(
           i18n.t('group.deviceJoinedToast', {
             count: next.device_count,
-            defaultValue: `A new phone joined Table ${next.table_number} (${next.device_count} phones connected).`,
           }),
         );
       }
@@ -143,7 +155,7 @@ export const useSessionStore = create((set, get) => ({
       return next;
     } catch (error) {
       if ([401, 403].includes(error.status) && get().session?.session_id === current.session_id) {
-        set({ session: null, status: 'idle' });
+        set({ session: null, status: 'failed', openError: error });
       }
       return null;
     }
@@ -167,10 +179,13 @@ export const useSessionStore = create((set, get) => ({
     if (!current) {
       return;
     }
-    const session = await sessionApi.savePreferences(current.session_id, {
-      language_used: language,
-    });
-    set({ session });
+    try {
+      const session = await save(current.session_id, { language_used: language });
+      if (session.device_id === get().session?.device_id) set({ session });
+    } catch (error) {
+      applySession(get().session);
+      throw error;
+    }
   },
 
   setDisplay: async (changes, source = 'button') => {
@@ -186,8 +201,8 @@ export const useSessionStore = create((set, get) => ({
       }
     }
     try {
-      const session = await sessionApi.savePreferences(current.session_id, payload);
-      set({ session });
+      const session = await save(current.session_id, payload);
+      if (session.device_id === get().session?.device_id) set({ session });
       return session;
     } catch (error) {
       useUiStore.getState().setDisplay(displayOf(current), { animate: true });
@@ -195,10 +210,17 @@ export const useSessionStore = create((set, get) => ({
     }
   },
 
-  addCompanion: async (displayName, declaredStatus) => {
+  selectRecipient: async (id) => {
+    const current = get().session;
+    const session = await save(current.session_id, { active_recipient: id });
+    if (get().session?.device_id !== session.device_id) return;
+    useCartStore.getState().setOrderingFor(id);
+    set({ session });
+  },
+
+  addCompanion: async (displayName) => {
     const session = await sessionApi.addCompanion(get().session.session_id, {
       display_name: displayName,
-      declared_status: declaredStatus,
     });
     applySession(session);
     set({ session });

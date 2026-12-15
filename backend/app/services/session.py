@@ -9,7 +9,7 @@ from sqlalchemy import delete, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.config import settings
-from app.core.exceptions import BusinessRuleError, NotFoundError, PermissionError
+from app.core.exceptions import BusinessRuleError, ConflictError, NotFoundError, PermissionError
 from app.models import (
     AnalyticsEvent,
     MenuItem,
@@ -35,17 +35,13 @@ from app.models.enums import (
 )
 from app.schemas.session import DeviceCartLineRead, DeviceShareRead, TableCartRead
 
-OpenMode = Literal["auto", "join", "new"]
+OpenMode = Literal["auto", "join", "new", "resume"]
 
 DISCOUNTABLE = (PriorityStatus.SENIOR, PriorityStatus.PWD)
 DROPPED = (TxnStatus.VOIDED, TxnStatus.ABANDONED)
 MAX_COMPANIONS_PER_PHONE = 4
 DEFAULT_DISPLAY = {"menu_size": MenuSize.GRID, "is_high_contrast": False, "has_steady_taps": False}
-DECLARED_DISPLAY = {"menu_size": MenuSize.LIST, "has_steady_taps": True}
 CENTAVO = Decimal("0.01")
-
-_TABLE_CARTS: dict[int, dict[int, list[tuple[str, int]]]] = defaultdict(dict)
-
 
 def _money(value: Decimal) -> Decimal:
     return value.quantize(CENTAVO, rounding=ROUND_HALF_UP)
@@ -115,6 +111,18 @@ async def open_session(
             await db.commit()
             return OpenedSession(table, current, known, closed=tuple(closed))
 
+    if mode == "resume":
+        # Reloading a receipt or returning from a wallet must never join a new party.
+        previous = (await db.execute(
+            select(Session, SessionDevice).join(SessionDevice, SessionDevice.session_id == Session.session_id)
+            .where(Session.table_id == table.table_id, Session.ended_at.is_not(None),
+                   SessionDevice.device_token == device_token, SessionDevice.managed_by_device_id.is_(None))
+        )).first() if device_token else None
+        await db.commit()
+        if previous and diners_present(previous[0], now):
+            return OpenedSession(table, previous[0], previous[1], closed=tuple(closed))
+        raise PermissionError("This visit has ended. Scan the QR code on your table.")
+
     if current is not None:
         # Create
         device = SessionDevice(session_id=current.session_id, is_host=False)
@@ -146,7 +154,7 @@ async def end_session(
     """Close a session and free its table, unless another session is still open on it."""
     session.ended_at = now or datetime.now(UTC)
     session.end_reason = reason
-    clear_table_cart(session.session_id)
+    await clear_drafts(db, session.session_id)
     await db.flush()
 
     still_open = await db.scalar(
@@ -186,7 +194,9 @@ async def order_state(db: AsyncSession, session_id: int) -> OrderState:
 
 async def _stale(db: AsyncSession, session: Session, now: datetime) -> bool:
     """Staff turn over occupied tables. Only empty, idle sessions expire."""
-    if _TABLE_CARTS.get(session.session_id) or await db.scalar(
+    if await db.scalar(select(SessionDevice.device_id).where(
+        SessionDevice.session_id == session.session_id, func.jsonb_array_length(SessionDevice.draft) > 0
+    ).limit(1)) or await db.scalar(
         select(Transaction.txn_id).where(Transaction.session_id == session.session_id).limit(1)
     ):
         return False
@@ -309,8 +319,6 @@ async def remove_session_device(
     leaving = {target_device_id} | await companion_ids(db, session_id, target_device_id)
     await _ensure_removable(db, leaving)
     await _drop_declarations(db, leaving)
-    for device_id in leaving:
-        clear_device_cart(session_id, device_id)
     await db.execute(delete(SessionDevice).where(SessionDevice.managed_by_device_id == target_device_id))
     await db.delete(target)
     await db.flush()
@@ -381,10 +389,6 @@ async def declare_priority(
     session.declared_priority_status = session_status
     session.session_type = resolve_session_type(session_status, session.group_mode)
 
-    if device.display_chosen_at is None:
-        preset = DECLARED_DISPLAY if declared in DISCOUNTABLE else DEFAULT_DISPLAY
-        apply_display(db, session, device, preset, "declaration")
-
     await db.commit()
     await db.refresh(session)
     await db.refresh(device)
@@ -424,7 +428,7 @@ def apply_display(
         )
     if not display_is_default(device):
         session.ui_mode_used = UiMode.ACCESSIBLE
-        if source in ("offer", "declaration"):
+        if source == "offer":
             session.accessibility_accepted = True
     return changed
 
@@ -440,7 +444,7 @@ async def set_preferences(
 ) -> Session:
     session = await get_session(db, session_id)
     if language is not None:
-        session.language_used = language
+        device.language_used = language
     if changes:
         apply_display(db, session, device, changes, source, screen_id)
         device.display_chosen_at = datetime.now(UTC)
@@ -464,6 +468,10 @@ async def _ensure_removable(
     db: AsyncSession, device_ids: set[int], who: str = "That phone"
 ) -> None:
     """A phone with items on an order or a payment share is part of the record and stays."""
+    if await db.scalar(select(SessionDevice.device_id).where(
+        SessionDevice.device_id.in_(device_ids), func.jsonb_array_length(SessionDevice.draft) > 0
+    ).limit(1)):
+        raise BusinessRuleError("Remove the unsent items for that person first.")
     on_record = await db.scalar(
         select(func.count()).select_from(TransactionItem).where(
             TransactionItem.device_id.in_(device_ids)
@@ -665,17 +673,41 @@ async def write_payer_carts(
             )
         grouped[owner].append((item_id, quantity))
     for owner, owner_lines in grouped.items():
-        update_device_cart(session_id, owner, owner_lines)
+        participant = await db.get(SessionDevice, owner)
+        participant.draft = [list(pair) for pair in owner_lines]
+    device.draft_version += 1
+    await db.flush()
     return payers
 
 
-def get_group_cart_lines(session_id: int, device_ids: set[int]) -> list[tuple[str, int, int]]:
-    carts = _TABLE_CARTS.get(session_id, {})
-    return [
-        (item_id, quantity, device_id)
-        for device_id in sorted(device_ids)
-        for item_id, quantity in carts.get(device_id, [])
-    ]
+async def draft_lines(db, session_id, owners=None):
+    query = select(SessionDevice.device_id, SessionDevice.draft).where(
+        SessionDevice.session_id == session_id
+    ).order_by(SessionDevice.device_id)
+    if owners is not None:
+        query = query.where(SessionDevice.device_id.in_(owners))
+    return [(item, qty, owner) for owner, draft in await db.execute(query) for item, qty in draft]
+
+
+async def clear_drafts(db, session_id, owners=None):
+    query = select(SessionDevice).where(SessionDevice.session_id == session_id)
+    if owners is not None:
+        query = query.where(SessionDevice.device_id.in_(owners))
+    for participant in await db.scalars(query.execution_options(populate_existing=True)):
+        participant.draft = []
+        participant.draft_version += 1
+
+
+async def save_draft(db, session_id, device, lines, version):
+    await lock_session(db, session_id)
+    session = await get_session(db, session_id)
+    await db.refresh(device)
+    if session.ended_at:
+        raise BusinessRuleError("This session has ended.")
+    if version != device.draft_version:
+        raise ConflictError("The basket changed on another screen. Reload it before editing.")
+    await write_payer_carts(db, session_id, device, lines)
+    await db.commit()
 
 
 async def managed_companions(
@@ -717,20 +749,22 @@ async def add_companion(
     session_id: int,
     manager: SessionDevice,
     display_name: str | None,
-    declared: PriorityStatus,
 ) -> Session:
-    """Add a senior or PWD diner who has no phone. Their items carry their own discount."""
+    """Add a participant without a declaration. Eligibility is decided at review."""
     session = await get_session(db, session_id)
     if session.ended_at is not None:
         raise BusinessRuleError("That table session has ended. Scan the QR code again.")
-    if declared not in DISCOUNTABLE:
-        raise BusinessRuleError("Only a senior citizen or a person with disability can be added.")
-
+    await lock_session(db, session_id)
     await db.execute(
         select(SessionDevice.device_id)
         .where(SessionDevice.device_id == manager.device_id)
         .with_for_update()
     )
+    if display_name and await db.scalar(select(SessionDevice.device_id).where(
+        SessionDevice.session_id == session_id,
+        func.lower(SessionDevice.display_name) == display_name.lower(),
+    ).limit(1)):
+        raise ConflictError("Choose a different nickname.")
     if len(await companion_ids(db, session_id, manager.device_id)) >= MAX_COMPANIONS_PER_PHONE:
         raise BusinessRuleError(
             f"One phone can add up to {MAX_COMPANIONS_PER_PHONE} people without a phone."
@@ -746,17 +780,6 @@ async def add_companion(
     await db.flush()
     if not display_name:
         companion.display_name = f"Diner {companion.device_id}"
-    db.add(
-        PriorityVerificationLog(
-            session_id=session_id,
-            device_id=companion.device_id,
-            declared_status=declared,
-            id_presented=False,
-            discount_eligible=True,
-        )
-    )
-    session.declared_priority_status = declared
-    session.session_type = resolve_session_type(declared, session.group_mode)
     await db.commit()
     await db.refresh(session)
     return session
@@ -780,7 +803,6 @@ async def remove_companion(
 
     await _ensure_removable(db, {companion_id}, who="That person")
     await _drop_declarations(db, {companion_id})
-    clear_device_cart(session_id, companion_id)
     await db.delete(companion)
     await db.flush()
 
@@ -794,38 +816,6 @@ async def remove_companion(
 
 
 # Update
-def update_device_cart(
-    session_id: int, device_id: int, lines: list[tuple[str, int]]
-) -> None:
-    if lines:
-        _TABLE_CARTS[session_id][device_id] = lines
-    else:
-        _TABLE_CARTS[session_id].pop(device_id, None)
-
-
-def get_device_cart_lines(session_id: int, device_id: int) -> list[tuple[str, int]]:
-    return list(_TABLE_CARTS.get(session_id, {}).get(device_id, []))
-
-
-def clear_device_cart(session_id: int, device_id: int) -> None:
-    if session_id in _TABLE_CARTS:
-        _TABLE_CARTS[session_id].pop(device_id, None)
-
-
-def clear_table_cart(session_id: int) -> None:
-    _TABLE_CARTS.pop(session_id, None)
-
-
-def get_all_session_cart_lines(session_id: int) -> list[tuple[str, int, int]]:
-    session_carts = _TABLE_CARTS.get(session_id, {})
-    combined: list[tuple[str, int, int]] = []
-    for dev_id, dev_lines in session_carts.items():
-        for item_id, qty in dev_lines:
-            combined.append((item_id, qty, dev_id))
-    return combined
-
-
-# Read
 async def get_table_cart(
     db: AsyncSession,
     session_id: int,
@@ -875,7 +865,8 @@ async def get_table_cart(
             "bis": item.name_bis,
         }.get(language, item.name_en)
 
-    session_carts = _TABLE_CARTS.get(session_id, {})
+    session_carts = {d.device_id: d.draft for d in devices}
+    version = next(d.draft_version for d in devices if d.device_id == current_device_id)
     live_item_ids = {
         item_id
         for dev_lines in session_carts.values()
@@ -893,7 +884,7 @@ async def get_table_cart(
     active_open_txn: Transaction | None = None
     active_payments: list[Payment] = []
 
-    if ordering_session.group_mode and not live_item_ids:
+    if not live_item_ids:
         txns = list(
             await db.scalars(
                 select(Transaction)
@@ -963,7 +954,12 @@ async def get_table_cart(
                             )
                         )
 
-            if dev_pay is not None:
+            if len(active_payments) == 1 and dev_pay is None:
+                # A single payer can cover several diners. Keep their dishes visible,
+                # without counting the table payment again for each covered person.
+                share_sub = Decimal("0.00")
+                pay_status = active_payments[0].status if share_lines else None
+            elif dev_pay is not None:
                 share_sub = dev_pay.amount
                 pay_status = dev_pay.status
             else:
@@ -980,6 +976,7 @@ async def get_table_cart(
             shares.append(share(dev, subtotal=share_sub, payment_status=pay_status, lines=share_lines))
 
         return TableCartRead(
+            draft_version=version,
             session_id=session_id,
             device_count=phone_count,
             table_total=table_total,
@@ -1023,6 +1020,7 @@ async def get_table_cart(
         shares.append(share(dev, subtotal=share_subtotal, payment_status=None, lines=share_lines))
 
     return TableCartRead(
+        draft_version=version,
         session_id=session_id,
         device_count=phone_count,
         table_total=table_total,

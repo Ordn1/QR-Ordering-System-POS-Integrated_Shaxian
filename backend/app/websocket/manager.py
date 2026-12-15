@@ -32,6 +32,10 @@ class ConnectionManager:
     async def to_table(self, session_id: int, payload: dict) -> None:
         await self._send(list(self._tables.get(session_id, ())), payload)
 
+    async def menu_changed(self) -> None:
+        sockets = [socket for group in self._tables.values() for socket in group]
+        await self._send(sockets, {"type": "menu_changed"})
+
     async def to_cashiers(self, payload: dict) -> None:
         await self._send(list(self.cashiers), payload)
 

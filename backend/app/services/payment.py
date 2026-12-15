@@ -1,7 +1,7 @@
 """Diner references and cashier verification, serialized per table session."""
 from datetime import UTC, datetime
 
-from sqlalchemy import select
+from sqlalchemy import select, text
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -59,10 +59,15 @@ async def submit_choice(db, session_id, device, txn_id, payment_id, choice):
         if choice.method != PaymentMethod.MERCHANT_QR:
             raise BusinessRuleError("Use Merchant QR to submit a wallet reference.")
         await check_discount(db, ticket, shares, share)
+        if not choice.reference_is_suffix:
+            await db.execute(text("SELECT pg_advisory_xact_lock(hashtext(:ref))"), {"ref": ref})
         if not choice.reference_is_suffix and await db.scalar(select(Payment.payment_id).where(
-            Payment.merchant_reference == ref, Payment.status == PaymentStatus.PAID
+            Payment.merchant_reference == ref, ~Payment.merchant_reference_is_suffix,
+            Payment.payment_id != share.payment_id,
+            Payment.status.in_([PaymentStatus.PAID, PaymentStatus.VERIFYING])
         )):
-            raise BusinessRuleError("That reference has already settled a share.")
+            raise BusinessRuleError("This reference is in use. Ask the cashier to check the transfer.")
+    share.counter_choice = choice.counter_choice if choice.method == PaymentMethod.CASHIER else None
     share.method = choice.method
     share.merchant_reference = ref
     share.merchant_reference_is_suffix = choice.reference_is_suffix

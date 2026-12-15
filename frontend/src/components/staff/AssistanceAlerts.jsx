@@ -2,7 +2,7 @@ import { BellRing } from 'lucide-react';
 import { useCallback, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
-import { acknowledgeAssistance, listAssistance } from '../../api/queue';
+import { acknowledgeAssistance, listAssistance, resolveAssistance } from '../../api/queue';
 import { useWebSocket } from '../../hooks/useWebSocket';
 import { toast } from '../../store/toastStore';
 import Button from '../shared/Button';
@@ -48,8 +48,11 @@ export default function AssistanceAlerts() {
   async function acknowledge(request) {
     setBusy(request.request_id);
     try {
-      await acknowledgeAssistance(request.request_id);
-      toast.success(t('staff.assistOnTheWay', { table: request.table_number }));
+      if (request.acknowledged) await resolveAssistance(request.request_id);
+      else {
+        await acknowledgeAssistance(request.request_id);
+        toast.success(t('staff.assistOnTheWay', { table: request.table_number }));
+      }
       await load();
     } catch (error) {
       toast.error(error.message);
@@ -73,7 +76,7 @@ export default function AssistanceAlerts() {
               {t('staff.assistNeeded', { table: request.table_number })}
             </span>
             <span className="assist-alert-meta">
-              {request.display_name ||
+              {request.txn_id && '#' + request.txn_id + ' · '}{request.display_name ||
                 (request.device_number ? t('staff.assistPhone', { number: request.device_number }) : '')}
               {' · '}
               {t('staff.assistWaiting', { count: minutesSince(request.requested_at, now) })}
@@ -85,7 +88,7 @@ export default function AssistanceAlerts() {
             loading={busy === request.request_id}
             onClick={() => acknowledge(request)}
           >
-            {t('staff.assistAcknowledge')}
+            {t(request.acknowledged ? 'flow.resolve' : 'staff.assistAcknowledge')}
           </Button>
         </div>
       ))}

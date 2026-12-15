@@ -17,8 +17,6 @@ const BLANK = {
   description_fil: '',
   description_bis: '',
   price: '',
-  calories: '',
-  allergens: '',
   dietary_flags: '',
   image_filename: '',
   is_available: true,
@@ -40,8 +38,6 @@ function toPayload(form) {
     description_fil: optional(form.description_fil),
     description_bis: optional(form.description_bis),
     price: form.price,
-    calories: form.calories === '' ? null : Number(form.calories),
-    allergens: optional(form.allergens),
     dietary_flags: optional(form.dietary_flags),
     image_filename: optional(form.image_filename),
     is_available: form.is_available,
@@ -177,23 +173,6 @@ export default function MenuItemModal({ item, categories, onCancel, onSubmit }) 
           error={fieldErrors.price}
           onChange={set('price')}
           hint="89.00"
-        />
-        <TextInput
-          label={t('admin.fieldCalories')}
-          inputClass="numeric"
-          maxLength={5}
-          value={form.calories}
-          error={fieldErrors.calories}
-          onChange={set('calories')}
-        />
-        <TextInput
-          label={t('admin.fieldAllergens')}
-          inputClass="freetext"
-          maxLength={120}
-          value={form.allergens}
-          error={fieldErrors.allergens}
-          onChange={set('allergens')}
-          hint="wheat, milk, egg"
         />
         <TextInput
           label={t('admin.fieldDietary')}

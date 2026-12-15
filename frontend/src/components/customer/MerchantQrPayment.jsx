@@ -34,9 +34,10 @@ async function copyAmount(value) {
   }
 }
 
-export default function MerchantQrPayment({ amount, rejected, busy, onSubmit }) {
+export default function MerchantQrPayment({ amount, rejected, verifyOnly, busy, onSubmit }) {
   const { t } = useTranslation();
   const [reference, setReference] = useState('');
+  const [touched, setTouched] = useState(false);
   const [suffix, setSuffix] = useState(false);
   const [imageState, setImageState] = useState('loading');
   const decimal = Number(amount).toFixed(2);
@@ -54,6 +55,7 @@ export default function MerchantQrPayment({ amount, rejected, busy, onSubmit }) 
         <span>{t('ticket.exactAmount')}</span>
         <strong className="numeric">{peso(amount)}</strong>
       </div>
+      {rejected || verifyOnly ? <p role="alert">{t('flow.verify')}</p> : <>
       <Button variant="secondary" icon={Copy} onClick={copy}>{t('ticket.copyAmount')}</Button>
       {localQr && imageState !== 'missing' && (
         <div className="merchant-qr">
@@ -70,7 +72,7 @@ export default function MerchantQrPayment({ amount, rejected, busy, onSubmit }) 
         <li>{t(localQr && imageState === 'ready' ? 'ticket.guideScanOrUpload' : 'ticket.guideScan')}</li>
         <li>{t('ticket.guideAmount')}</li>
         <li>{t('ticket.guideReference')}</li>
-      </ol>
+      </ol></>}
       <form className="stack-2" onSubmit={(event) => {
         event.preventDefault();
         if (validRef && !busy) onSubmit(value, suffix);
@@ -79,9 +81,10 @@ export default function MerchantQrPayment({ amount, rejected, busy, onSubmit }) 
         <label className="field">
           <span className="field-label">{t(suffix ? 'ticket.lastDigits' : 'ticket.reference')}</span>
           <input className="text-input" required maxLength={suffix ? 6 : 64} inputMode={suffix ? 'numeric' : 'text'}
-            autoComplete="off" spellCheck={false} value={reference}
+            onBlur={() => setTouched(true)} aria-invalid={touched && !validRef} autoComplete="off" spellCheck={false} value={reference}
             onChange={(event) => setReference(event.target.value)} />
         </label>
+        {touched && !validRef && <p role="alert">{t('flow.invalid')}</p>}
         <label className="merchant-suffix">
           <input type="checkbox" checked={suffix} onChange={(event) => {
             setSuffix(event.target.checked);

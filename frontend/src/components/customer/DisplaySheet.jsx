@@ -1,3 +1,4 @@
+import { Accessibility } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 
 import { useSessionStore } from '../../store/sessionStore';
@@ -6,7 +7,7 @@ import { MENU_SIZES, useUiStore } from '../../store/uiStore';
 import Button from '../shared/Button';
 import Modal from '../shared/Modal';
 
-export default function DisplaySheet({ onClose }) {
+export default function DisplaySheet({ onClose, toggleLayout, busy }) {
   const { t } = useTranslation();
   const display = useUiStore((state) => state.display);
   const setDisplay = useSessionStore((state) => state.setDisplay);
@@ -26,6 +27,10 @@ export default function DisplaySheet({ onClose }) {
         </Button>
       }
     >
+      <button className="easy-choice" disabled={busy} onClick={toggleLayout}>
+        <Accessibility size={20} aria-hidden="true" />
+        {t(display.easier ? 'flow.standardBack' : 'flow.easy')}
+      </button>
       <fieldset className="display-sizes">
         <legend className="display-legend">{t('display.size')}</legend>
         <div className="display-size-options">
@@ -36,7 +41,7 @@ export default function DisplaySheet({ onClose }) {
                 name="menu-size"
                 value={size}
                 checked={display.menuSize === size}
-                onChange={() => change({ menuSize: size })}
+                onChange={() => change({ menuSize: size, ...(size === 'grid' && { easier: false }) })}
               />
               <span className={`display-size-sample display-size-sample-${size}`} aria-hidden="true">
                 Aa

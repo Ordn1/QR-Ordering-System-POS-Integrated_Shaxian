@@ -22,7 +22,7 @@ class AssistanceRequest(Base):
             "idx_assistance_requests_open",
             "device_id",
             unique=True,
-            postgresql_where=sa.text("acknowledged_at IS NULL"),
+            postgresql_where=sa.text("resolved_at IS NULL AND cancelled_at IS NULL"),
         ),
     )
 
@@ -52,6 +52,9 @@ class AssistanceRequest(Base):
         server_default=sa.func.now(),
     )
     acknowledged_at: Mapped[datetime | None] = mapped_column(sa.TIMESTAMP(timezone=True))
+    resolved_at: Mapped[datetime | None] = mapped_column(sa.TIMESTAMP(timezone=True))
+    cancelled_at: Mapped[datetime | None] = mapped_column(sa.TIMESTAMP(timezone=True))
+    txn_id: Mapped[int | None] = mapped_column(sa.ForeignKey("transactions.txn_id"))
     acknowledged_by: Mapped[str | None] = mapped_column(
         sa.String(8),
         sa.ForeignKey("staff_accounts.staff_id", ondelete="RESTRICT"),

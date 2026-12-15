@@ -21,3 +21,5 @@ export const listAssistance = () => api.get('/queue/assistance');
 
 export const acknowledgeAssistance = (requestId) =>
   api.post(`/queue/assistance/${requestId}/acknowledge`);
+
+export const resolveAssistance = id => api.post(`/queue/assistance/${id}/resolve`, {});

@@ -56,13 +56,17 @@ class MenuItemWrite(BaseModel):
     description_fil: Description | None = None
     description_bis: Description | None = None
     price: Price
-    calories: SmallNonNegative | None = None
-    allergens: Allergens | None = None
     dietary_flags: DietaryFlags | None = None
     image_filename: ImageFilename | None = None
     is_available: bool = True
     is_featured: bool = False
     is_hot: bool = False
+
+
+class PopularDishes(BaseModel):
+    item_ids: list[str]
+    is_test: bool
+    bestseller: str | None = None
 
 
 class MenuItemRead(BaseModel):
@@ -78,8 +82,6 @@ class MenuItemRead(BaseModel):
     description_fil: str | None
     description_bis: str | None
     price: Decimal
-    calories: int | None
-    allergens: str | None
     dietary_flags: str | None
     image_filename: str | None
     is_available: bool

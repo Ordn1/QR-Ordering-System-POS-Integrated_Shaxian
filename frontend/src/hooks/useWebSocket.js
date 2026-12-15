@@ -26,6 +26,7 @@ export function useWebSocket(path, onMessage) {
       socket.onmessage = (event) => handler.current(JSON.parse(event.data));
       socket.onclose = () => {
         if (!closed) {
+          handler.current({ type: 'disconnected' });
           retry = setTimeout(connect, RETRY_MS);
         }
       };

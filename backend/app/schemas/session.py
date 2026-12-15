@@ -2,7 +2,7 @@ from decimal import Decimal
 from typing import Literal
 from uuid import UUID
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator
+from pydantic import BaseModel, ConfigDict, Field
 
 from app.models.enums import (
     Language,
@@ -24,7 +24,7 @@ DisplaySource = Literal["pinch", "button", "offer"]
 class SessionOpen(BaseModel):
     qr_token: UUID
     device_token: UUID | None = None
-    mode: Literal["auto", "join", "new"] = "auto"
+    mode: Literal["auto", "join", "new", "resume"] = "auto"
 
 
 class SessionChoiceRead(BaseModel):
@@ -33,11 +33,14 @@ class SessionChoiceRead(BaseModel):
 
 
 class DeclarationWrite(BaseModel):
+    for_device_id: int | None = None
     declared_priority_status: PriorityStatus
 
 
 class PreferencesWrite(BaseModel):
     language_used: Language | None = None
+    easier: bool | None = None
+    active_recipient: int | None = None
     menu_size: MenuSize | None = None
     is_high_contrast: bool | None = None
     has_steady_taps: bool | None = None
@@ -57,14 +60,6 @@ class SessionCartLineWrite(BaseModel):
 
 class CompanionWrite(BaseModel):
     display_name: DisplayName | None = None
-    declared_status: PriorityStatus
-
-    @field_validator("declared_status")
-    @classmethod
-    def discountable(cls, value: PriorityStatus) -> PriorityStatus:
-        if value not in (PriorityStatus.SENIOR, PriorityStatus.PWD):
-            raise ValueError("Only a senior citizen or a person with disability can be added.")
-        return value
 
 
 class CompanionRead(BaseModel):
@@ -76,6 +71,7 @@ class CompanionRead(BaseModel):
 
 
 class SessionCartWrite(BaseModel):
+    draft_version: int = Field(ge=0)
     items: list[SessionCartLineWrite] = Field(default_factory=list)
     language: Language = Language.EN
 
@@ -106,6 +102,7 @@ class DeviceShareRead(BaseModel):
 
 
 class TableCartRead(BaseModel):
+    draft_version: int = 0
     session_id: int
     device_count: int
     table_total: Decimal
@@ -134,6 +131,9 @@ class SessionRead(BaseModel):
     menu_size: MenuSize = MenuSize.GRID
     is_high_contrast: bool = False
     has_steady_taps: bool = False
+    easier: bool = False
+    active_recipient: int | None = None
+    food_hidden: bool = False
     display_chosen: bool = False
     companions: list[CompanionRead] = Field(default_factory=list)
     language_used: Language

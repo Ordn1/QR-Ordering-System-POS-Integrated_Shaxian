@@ -2,7 +2,7 @@ import uuid
 from datetime import datetime
 
 import sqlalchemy as sa
-from sqlalchemy.dialects.postgresql import UUID
+from sqlalchemy.dialects.postgresql import UUID, JSONB
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.database import Base
@@ -84,6 +84,8 @@ class Session(Base):
         server_default=sa.false(),
     )
 
+    is_test: Mapped[bool] = mapped_column(server_default=sa.false())
+
     devices: Mapped[list["SessionDevice"]] = relationship(
         back_populates="session",
         cascade="all, delete-orphan",
@@ -151,5 +153,14 @@ class SessionDevice(Base):
         sa.Boolean, nullable=False, server_default=sa.false()
     )
     display_chosen_at: Mapped[datetime | None] = mapped_column(sa.TIMESTAMP(timezone=True))
+
+    language_used: Mapped[Language] = mapped_column(LANGUAGE, server_default="en")
+    easier: Mapped[bool] = mapped_column(server_default=sa.false())
+    draft: Mapped[list] = mapped_column(JSONB, server_default=sa.text("'[]'"))
+    draft_version: Mapped[int] = mapped_column(sa.BigInteger, server_default="0")
+    active_recipient: Mapped[int | None] = mapped_column(
+        sa.ForeignKey("session_devices.device_id", ondelete="SET NULL")
+    )
+    food_hidden: Mapped[bool] = mapped_column(server_default=sa.false())
 
     session: Mapped[Session] = relationship(back_populates="devices")

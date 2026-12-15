@@ -4,7 +4,7 @@ import { useTranslation } from 'react-i18next';
 import Button from '../shared/Button';
 import Modal from '../shared/Modal';
 
-export default function HelpSheet({ actions, onClose }) {
+export default function HelpSheet({ actions, onClose, message }) {
   const { t } = useTranslation();
 
   return (
@@ -18,6 +18,7 @@ export default function HelpSheet({ actions, onClose }) {
         </Button>
       }
     >
+      <p className="guide-help">{message}</p>
       <ul className="help-actions">
         {actions.map(({ key, icon: Icon, title, body, onSelect, disabled }) => (
           <li key={key}>
